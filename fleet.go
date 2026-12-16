@@ -176,9 +176,7 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 			a.Branch = "main"
 		}
 		a.Approve = pr.Approve
-		if err := a.configureGit(); err != nil {
-			return nil, err
-		}
+
 		a.org = orgs[strings.ToLower(strings.Split(a.Repo, "/")[0])]
 		for _, ex := range pr.Exceptions {
 			found := false
@@ -196,6 +194,9 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 			a.org = append(slices.Clone(a.org), *signed)
 		}
 		if err := a.load(); err != nil {
+			return nil, err
+		}
+		if err := a.configureGit(); err != nil {
 			return nil, err
 		}
 		if a.state.Repository != "" && a.state.Repository != a.Repo {

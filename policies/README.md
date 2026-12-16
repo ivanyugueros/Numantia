@@ -15,7 +15,7 @@ The starter blocks edits under infrastructure/ and any score above 30. It uses t
 
 Every enabled Rego module runs separately against the same evidence after deterministic, AI and plugin checks. Modules cannot see each other's results or modify the embedded gate. Keep at least one enabled built-in path, added-text or line-count rule. If evidence collection fails, the runner reports an error instead of turning incomplete evidence into a persistent policy flag.
 
-Use the package `keepitsafe.pullrequest`. Define a boolean `allow` and optionally a set or array of nonempty strings named `deny`. Prefer `default allow := false`. Nonempty deny reasons take precedence over a true allow. A denial or false allow creates a durable flag for the PR and head. Undefined allow, invalid output and evaluation failures block the run as errors. Reasons appear in GitHub reviews, so avoid sensitive details.
+Use the package `numantia.pullrequest`. Define a boolean `allow` and optionally a set or array of nonempty strings named `deny`. Prefer `default allow := false`. Nonempty deny reasons take precedence over a true allow. A denial or false allow creates a durable flag for the PR and head. Undefined allow, invalid output and evaluation failures block the run as errors. Reasons appear in GitHub reviews, so avoid sensitive details.
 
 | Input field | Meaning |
 | --- | --- |
@@ -51,7 +51,7 @@ Export the existing snapshot first. Add this object to its checks array in YAML,
   kind: rego
   enabled: true
   rule: |
-    package keepitsafe.pullrequest
+    package numantia.pullrequest
 
     import rego.v1
 

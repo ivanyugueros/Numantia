@@ -28,16 +28,28 @@ func (a *App) configureGit() error {
 	if mode == "local" {
 		return nil
 	}
-	g := &gitStore{Mode: mode, Repository: a.Repo, Branch: a.Branch, Path: ".keep-it-safe/policy.json", token: os.Getenv("POLICY_GITHUB_TOKEN"), Status: "Waiting for first sync"}
+	g := &gitStore{Mode: mode, Repository: a.Repo, Branch: a.Branch, Path: ".numantia/policy.json", token: os.Getenv("POLICY_GITHUB_TOKEN"), Status: "Waiting for first sync"}
 	switch mode {
 	case "central":
 		g.Repository = os.Getenv("POLICY_REPOSITORY")
 		g.Branch = env("POLICY_BRANCH", "main")
-		g.Path = ".keep-it-safe/repositories/" + a.Repo + "/policy.json"
+		g.Path = ".numantia/repositories/" + a.Repo + "/policy.json"
 	case "gitops":
 	default:
 		return errors.New("POLICY_MODE must be local, gitops or central")
 	}
+	dir := a.state.PolicyDirectory
+	if dir == "" {
+		dir = ".numantia"
+		if a.state.PolicyBlob != "" {
+			dir = ".keep-it-safe"
+		}
+	}
+	dir = env("POLICY_DIRECTORY", dir)
+	if dir != ".numantia" && dir != ".keep-it-safe" {
+		return errors.New("POLICY_DIRECTORY must be .numantia or .keep-it-safe")
+	}
+	g.Path = dir + strings.TrimPrefix(g.Path, ".numantia")
 	if !repositoryName.MatchString(g.Repository) || !regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_./-]*$`).MatchString(g.Branch) || strings.Contains(g.Branch, "..") || strings.Contains(g.Branch, "//") || strings.HasSuffix(g.Branch, "/") {
 		return errors.New("invalid policy repository or branch")
 	}
@@ -121,7 +133,8 @@ func (a *App) syncGit() (head string, err error) {
 	if !shaPattern.MatchString(file.SHA) || file.Type != "file" || file.Encoding != "base64" {
 		return "", errors.New("expected a regular policy file under 1 MiB")
 	}
-	if file.SHA == a.state.PolicyBlob {
+	dir, _, _ := strings.Cut(g.Path, "/")
+	if file.SHA == a.state.PolicyBlob && a.state.PolicyDirectory == dir {
 		return head, nil
 	}
 	data, err := base64.StdEncoding.DecodeString(file.Content)
@@ -167,6 +180,7 @@ func (a *App) syncGit() (head string, err error) {
 		}
 		next.History = append(next.History, changes...)
 	}
+	next.PolicyDirectory = dir
 	next.PolicyBlob = file.SHA
 	next.Risk = &p.Risk
 	next.log("git", "sync", g.Repository+"@"+head+" "+g.Path)
@@ -247,8 +261,8 @@ func (a *App) propose(w http.ResponseWriter, p Policy) {
 		return
 	}
 	body := "Review the v1 policy for " + a.Repo + ". Only the merged policy will become active.\n\nSynthetic simulation (AI and plugins excluded)\n\n" + a.preview(p)
-	branch := "keep-it-safe/policy-" + strings.ToLower(rand.Text())
-	title := "Update Keep It Safe policy for " + a.Repo
+	branch := "numantia/policy-" + strings.ToLower(rand.Text())
+	title := "Update Numantia policy for " + a.Repo
 	commit := map[string]string{"message": title, "branch": branch, "content": base64.StdEncoding.EncodeToString(append(data, '\n'))}
 	if a.state.PolicyBlob != "" {
 		commit["sha"] = a.state.PolicyBlob

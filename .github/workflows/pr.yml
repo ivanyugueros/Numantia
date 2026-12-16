@@ -1,4 +1,4 @@
-name: Keep It Safe
+name: Numantia
 on:
   pull_request:
   push:
@@ -51,13 +51,13 @@ jobs:
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: '0'
         run: |
-          binary=keep-it-safe
-          if [ "$GOOS" = windows ]; then binary=keep-it-safe.exe; fi
+          binary=numantia
+          if [ "$GOOS" = windows ]; then binary=numantia.exe; fi
           go build -trimpath -o "$binary" .
           sha256sum "$binary" > SHA256SUMS
-          tar -czf "keep-it-safe-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md GOVERNANCE.md deploy .env.example integrations examples schemas policies docs/assets go.mod sdk/plugin.go
+          tar -czf "numantia-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md GOVERNANCE.md deploy .env.example integrations examples schemas policies docs/assets go.mod sdk/plugin.go
       - uses: actions/upload-artifact@v4
         with:
-          name: keep-it-safe-${{ matrix.os }}-${{ matrix.arch }}
+          name: numantia-${{ matrix.os }}-${{ matrix.arch }}
           path: '*.tar.gz'
           if-no-files-found: error

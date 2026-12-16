@@ -1,0 +1,11 @@
+# Upgrade from Keep It Safe to Numantia
+
+Numantia v0.3.1 uses the existing v1 APIs, policy schemas, GitHub App credentials and state files. Older releases remain available under their original names. The GitHub Action and Go module still use `github.com/ivanyugueros/pr-runner` as the repository location.
+
+1. Stop the previous runner and back up the entire state directory, including setup, App registration and webhook files. Preserve the existing volume, secrets and STATE_FILE. Only one runner may write to that volume.
+2. Switch the image to `ghcr.io/ivanyugueros/numantia:v0.3.1` or install the `numantia` binary. Keep your existing Docker volume name, Compose project, Helm release name and Secret references. Set NUMANTIA_IMAGE when using the new Compose file. It also honors KEEP_IT_SAFE_IMAGE, so check for old version pins. Existing systemd installations can keep their old unit and state path by installing the new executable at the previous binary location.
+3. For repositories requiring the **Keep It Safe** GitHub check, set `GITHUB_CHECK_NAME=Keep It Safe` until you update branch protection to require **Numantia**. Coordinate the switch with your repository administrator. Existing GitHub App installations keep their registered names.
+4. Check the policy destination in the dashboard. New GitOps projects use `.numantia`. A volume with a previously synced Keep It Safe policy continues using `.keep-it-safe`. On a fresh volume pointing to an older repository, explicitly set `POLICY_DIRECTORY=.keep-it-safe`. To migrate, copy the exact accepted snapshot into the new path through a reviewed change, update CODEOWNERS and CI paths, then set `POLICY_DIRECTORY=.numantia` and sync. Remove the old file only after verification.
+5. Existing Rego checks using `keepitsafe.pullrequest` still work. New examples use `numantia.pullrequest`. Keep the existing signing key ID `keep-it-safe` for signed bundles. Reuse existing CI tokens and update any CircleCI context references before adopting the renamed examples.
+
+Verify the active repository, checks and review history before triggering a test PR. For rollback, stop Numantia and restore the old runner, policy paths and backup together.

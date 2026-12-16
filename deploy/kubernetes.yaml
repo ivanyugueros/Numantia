@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: keep-it-safe-data
+  name: numantia-data
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -11,18 +11,18 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: keep-it-safe
+  name: numantia
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: keep-it-safe
+      app: numantia
   template:
     metadata:
       labels:
-        app: keep-it-safe
+        app: numantia
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -34,10 +34,10 @@ spec:
           type: RuntimeDefault
       containers:
         - name: runner
-          image: registry.example.com/keep-it-safe:local
+          image: registry.example.com/numantia:local
           envFrom:
             - secretRef:
-                name: keep-it-safe-env
+                name: numantia-env
           env:
             - name: LISTEN
               value: ":3000"
@@ -70,15 +70,15 @@ spec:
       volumes:
         - name: state
           persistentVolumeClaim:
-            claimName: keep-it-safe-data
+            claimName: numantia-data
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: keep-it-safe
+  name: numantia
 spec:
   selector:
-    app: keep-it-safe
+    app: numantia
   ports:
     - name: http
       port: 3000

@@ -19,10 +19,10 @@ func TestGitOpsLifecycle(t *testing.T) {
 			f := fleetFixture(t)
 			a := f.apps[0]
 			root := "/repos/sample/project/"
-			path := ".keep-it-safe/policy.json"
+			path := ".numantia/policy.json"
 			if mode == "central" {
 				root = "/repos/team/governance/"
-				path = ".keep-it-safe/repositories/sample/project/policy.json"
+				path = ".numantia/repositories/sample/project/policy.json"
 				if a.git.Path == f.apps[1].git.Path {
 					t.Fatal("overlapping destinations")
 				}
@@ -58,7 +58,7 @@ func TestGitOpsLifecycle(t *testing.T) {
 					}
 				case "POST git/refs":
 					branch = strings.TrimPrefix(in["ref"], "refs/heads/")
-					if !strings.HasPrefix(branch, "keep-it-safe/") || in["sha"] != head {
+					if !strings.HasPrefix(branch, "numantia/") || in["sha"] != head {
 						t.Fatal(in)
 					}
 				case "PUT contents/" + path:
@@ -126,5 +126,32 @@ func TestGitOpsLifecycle(t *testing.T) {
 				t.Fatal("leaked credential")
 			}
 		})
+	}
+}
+
+func TestNumantiaUpgrade(t *testing.T) {
+	t.Setenv("POLICY_MODE", "gitops")
+	t.Setenv("POLICY_GITHUB_TOKEN", "writer")
+	t.Setenv("POLICY_DIRECTORY", "")
+	a := testApp(t)
+	a.Repo = "example/repo"
+	a.Branch = "main"
+	for _, tc := range []struct{ blob, dir, override, want string }{
+		{"", "", "", ".numantia"},
+		{"old", "", "", ".keep-it-safe"},
+		{"old", ".numantia", "", ".numantia"},
+		{"old", "", ".numantia", ".numantia"},
+		{"", "", ".keep-it-safe", ".keep-it-safe"},
+	} {
+		a.state.PolicyBlob = tc.blob
+		a.state.PolicyDirectory = tc.dir
+		t.Setenv("POLICY_DIRECTORY", tc.override)
+		if err := a.configureGit(); err != nil || a.git.Path != tc.want+"/policy.json" {
+			t.Fatalf("path %s: %v", tc.want, err)
+		}
+	}
+	t.Setenv("POLICY_DIRECTORY", "../other")
+	if a.configureGit() == nil {
+		t.Fatal("untrusted path accepted")
 	}
 }

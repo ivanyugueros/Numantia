@@ -16,7 +16,7 @@ import (
 //go:embed policies/gate.rego
 var gateSource string
 
-const policyPackage = "data.keepitsafe.pullrequest"
+const policyPackage = "data.numantia.pullrequest"
 
 // Keep the extension language deterministic and independent of the host.
 // Explicit opt-in also prevents newly added SDK builtins acquiring access.
@@ -41,8 +41,9 @@ func compilePolicy(source string) (rego.PreparedEvalQuery, error) {
 	if err != nil {
 		return empty, err
 	}
-	if mod.Package.Path.String() != policyPackage {
-		return empty, errors.New("expected package keepitsafe.pullrequest")
+	pkg := mod.Package.Path.String()
+	if pkg != policyPackage && pkg != "data.keepitsafe.pullrequest" {
+		return empty, errors.New("expected package numantia.pullrequest")
 	}
 	hasAllow := false
 	for _, rule := range mod.Rules {
@@ -55,7 +56,7 @@ func compilePolicy(source string) (rego.PreparedEvalQuery, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	return rego.New(rego.ParsedModule(mod), rego.Query(policyPackage), rego.Capabilities(caps),
+	return rego.New(rego.ParsedModule(mod), rego.Query(pkg), rego.Capabilities(caps),
 		rego.Strict(true), rego.StrictBuiltinErrors(true)).PrepareForEval(ctx)
 }
 

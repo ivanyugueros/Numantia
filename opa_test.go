@@ -30,7 +30,7 @@ func TestRegoChecks(t *testing.T) {
 			t.Fatalf("%s: %s %s", tc.path, status, detail)
 		}
 	}
-	const prefix = "package keepitsafe.pullrequest\n"
+	const prefix = "package numantia.pullrequest\n"
 	for _, source := range []string{"package invalid\nallow := true", prefix + "foo := true", prefix + "allow := ", prefix + "allow if { http.send({}) }", prefix + "allow if { time.now_ns() > 0 }", prefix + "allow if { opa.runtime() }"} {
 		if _, err := compilePolicy(source); err == nil {
 			t.Fatal("unexpected compilation", source)
@@ -72,7 +72,7 @@ func TestPolicyYAML(t *testing.T) {
 	a := testApp(t)
 	a.Repo = "sample/project"
 	p := a.policy()
-	p.Checks = append(p.Checks, Check{"v1", "policy", 1, "Rego", "rego", true, "package keepitsafe.pullrequest\nallow := true"})
+	p.Checks = append(p.Checks, Check{"v1", "policy", 1, "Rego", "rego", true, "package numantia.pullrequest\nallow := true"})
 	raw, _ := json.Marshal(p)
 	var doc any
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -99,7 +99,7 @@ func TestRegoEvidenceIsolation(t *testing.T) {
 	a := testApp(t)
 	p := Pull{}
 	report := Report{Findings: []Finding{{Kind: "lines", Status: "pass"}, {Kind: "ai", Status: "pass", Detail: "private narrative"}}}
-	code := `package keepitsafe.pullrequest
+	code := `package numantia.pullrequest
  default allow := false
  allow if {
     count(input.checks) == 2

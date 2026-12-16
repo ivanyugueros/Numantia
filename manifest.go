@@ -71,7 +71,7 @@ func (m *manifestFlow) begin(w http.ResponseWriter, r *http.Request) {
 	m.state = rand.Text()
 	m.expires = time.Now().Add(10 * time.Minute)
 	manifest := map[string]any{
-		"name": "Keep It Safe " + rand.Text()[:8], "url": m.origin, "redirect_url": m.origin + "/github/app/callback", "public": false,
+		"name": "Numantia " + rand.Text()[:8], "url": m.origin, "redirect_url": m.origin + "/github/app/callback", "public": false,
 		"hook_attributes":     map[string]any{"url": m.origin + "/github/webhook", "active": true},
 		"default_permissions": map[string]string{"checks": "write", "contents": "read", "pull_requests": "write"},
 		"default_events":      []string{"pull_request"},

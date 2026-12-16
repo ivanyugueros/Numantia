@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id)
 const labels = {rego:'OPA / Rego',plugin:'External plugin',path:'Protected path', added:'Added text', lines:'Change size', ai:'AI review'}
 const tips = {
-  rego:'Rego v1 · Define a boolean allow in keepitsafe.pullrequest. Any deny message blocks approval. Use Policy & simulation to test on past PRs.',
+  rego:'Rego v1 · Define a boolean allow in numantia.pullrequest. Any deny message blocks approval. Use Policy & simulation to test on past PRs.',
   plugin:'Enter the registered plugin name. Enabled plugins receive patches, including during simulations.',
   path:'Go regular expression matched against new and old file paths.',
   added:'Go regular expression matched against each added line.',
@@ -211,7 +211,7 @@ $('repo').onchange=async()=>{
 }
 $('search').oninput=$('type').onchange=render
 $('new').onclick=()=>edit()
-const starterRego=`package keepitsafe.pullrequest
+const starterRego=`package numantia.pullrequest
 
 import rego.v1
 

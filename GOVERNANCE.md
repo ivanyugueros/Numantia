@@ -1,9 +1,12 @@
-# Keep It Safe operator guide
+# Numantia operator guide
 
 See [dashboard policy pull requests](deploy/gitops.md) for per-repository and centralized GitOps. The direct policy import and sync-token write instructions below apply to local mode.
+
 ## Upgrade an existing installation
 
-Stop the old writer and back up the full state directory first. The new executable is `keep-it-safe`. Single-repository mode still uses REPOSITORY, RUN_TOKEN, STATE_FILE and the existing state format. Keep the same data directory and Compose project name. If upgrading an existing systemd or Kubernetes deployment, update the executable or image in your existing definition and preserve your state path, claim, service identity and secrets. The newly named templates are for fresh installs. Do not start a second writer on the same storage. Keep the original module import path while the GitHub slug is pr-runner.
+See the [Numantia upgrade guide](deploy/upgrade.md) for existing policy paths, deployment names and GitHub branch protection.
+
+Stop the old writer and back up the full state directory first. The new executable is `numantia`. Single-repository mode still uses REPOSITORY, RUN_TOKEN, STATE_FILE and the existing state format. Keep the same data directory and Compose project name. If upgrading an existing systemd or Kubernetes deployment, update the executable or image in your existing definition and preserve your state path, claim, service identity and secrets. The newly named templates are for fresh installs. Do not start a second writer on the same storage. Keep the original module import path while the GitHub slug is pr-runner.
 
 ## Manage multiple repositories
 
@@ -32,7 +35,7 @@ The organizations map is keyed by GitHub owner. Each inherited check uses the [c
 
 ## Manage policy in Git
 
-Open **Policy & simulation** and download the current repository snapshot. Store it at .keep-it-safe/policy.json in a protected repository. The [policy schema](schemas/policy-v1.json) covers the entire document. Organization rules are applied separately and remain read-only.
+Open **Policy & simulation** and download the current repository snapshot. Store it at .numantia/policy.json in a protected repository. The [policy schema](schemas/policy-v1.json) covers the entire document. Organization rules are applied separately and remain read-only.
 
 1. Export a fresh snapshot before editing. Increment the revision of each changed check. New IDs start at revision 1. Disable old checks explicitly. Keep the parent hash unchanged.
 2. Test the draft against historical PRs and submit the file through your normal Git review process.

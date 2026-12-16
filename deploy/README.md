@@ -1,6 +1,6 @@
 # Deploy on your infrastructure
 
-The same Go executable serves the web console and processes reviews. Use one process per installation with persistent, writable storage. Every option below uses the same REST API and environment variables. No hosted Keep It Safe account is involved.
+The same Go executable serves the web console and processes reviews. Use one process per installation with persistent, writable storage. Every option below uses the same REST API and environment variables. No hosted Numantia account is involved.
 
 ## Configure once
 
@@ -22,30 +22,30 @@ Only use trusted HTTPS endpoints. They receive the corresponding credentials and
 
 ## Native binary or VM
 
-For a prebuilt executable, open a successful **Keep It Safe** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./keep-it-safe init owner/project` to generate .env before configuring your service.
+For a prebuilt executable, open a successful **Numantia** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./numantia init owner/project` to generate .env before configuring your service.
 
 Alternatively, build on the target with Go 1.26+ or cross-compile from another machine.
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -o keep-it-safe .
+CGO_ENABLED=0 go build -trimpath -o numantia .
 # Example cross-build
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o keep-it-safe-arm64 .
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o numantia-arm64 .
 ```
 
-Export settings using your service manager, then run `./keep-it-safe serve`. The binary reads environment variables. Compose and the systemd example load the configuration file for you. On Windows use `keep-it-safe.exe serve` and restrict the configuration file with Windows ACLs.
+Export settings using your service manager, then run `./numantia serve`. The binary reads environment variables. Compose and the systemd example load the configuration file for you. On Windows use `numantia.exe serve` and restrict the configuration file with Windows ACLs.
 
 For Linux with systemd, install the matching binary and a populated configuration.
 
 ```sh
-sudo install -m 0755 keep-it-safe /usr/local/bin/keep-it-safe
-sudo install -m 0600 .env /etc/keep-it-safe.env
-sudo install -m 0644 deploy/keep-it-safe.service /etc/systemd/system/
+sudo install -m 0755 numantia /usr/local/bin/numantia
+sudo install -m 0600 .env /etc/numantia.env
+sudo install -m 0644 deploy/numantia.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now keep-it-safe
+sudo systemctl enable --now numantia
 curl -fsS http://127.0.0.1:3000/healthz
 ```
 
-The service uses a dynamic account and /var/lib/keep-it-safe for state.
+The service uses a dynamic account and /var/lib/numantia for state.
 
 ## Container platform
 
@@ -62,10 +62,10 @@ Alternatively use `docker build -t "$IMAGE" .` and `docker push "$IMAGE"` for th
 Use the desired kubectl context and namespace. The manifest expects a default StorageClass and a registry accessible to your nodes. Configure an image pull secret if needed. Create the secret from a simple unquoted KEY=value file with no shell substitutions. Avoid putting tokens in the manifest.
 
 ```sh
-kubectl create secret generic keep-it-safe-env --from-env-file=.env
-sed "s|registry.example.com/keep-it-safe:local|${IMAGE:?set IMAGE}|g" deploy/kubernetes.yaml | kubectl apply -f -
-kubectl rollout status deployment/keep-it-safe
-kubectl port-forward service/keep-it-safe 3000:3000
+kubectl create secret generic numantia-env --from-env-file=.env
+sed "s|registry.example.com/numantia:local|${IMAGE:?set IMAGE}|g" deploy/kubernetes.yaml | kubectl apply -f -
+kubectl rollout status deployment/numantia
+kubectl port-forward service/numantia 3000:3000
 ```
 
 Open http://127.0.0.1:3000. The ClusterIP service has no public ingress. After rotating secrets restart the deployment. Keep the claim when upgrading. Back up the entire state directory before moving an instance and stop the old writer first.
@@ -79,17 +79,17 @@ Open http://127.0.0.1:3000. The ClusterIP service has no public ingress. After r
 
 ## Helm and Terraform
 
-Use an existing Kubernetes cluster with a default storage class or set `storageClass`. Create a namespace and provision a Secret named `keep-it-safe-env` there using your secret manager. Supply ADMIN_TOKEN and, for [native registration](native.md), PUBLIC_URL. Set REPOSITORY and RUN_TOKEN instead for preconfigured installations. Keep credentials out of Terraform state and Helm values.
+Use an existing Kubernetes cluster with a default storage class or set `storageClass`. Create a namespace and provision a Secret named `numantia-env` there using your secret manager. Supply ADMIN_TOKEN and, for [native registration](native.md), PUBLIC_URL. Set REPOSITORY and RUN_TOKEN instead for preconfigured installations. Keep credentials out of Terraform state and Helm values.
 
 ```sh
-helm upgrade --install keep-it-safe ./deploy/helm/keep-it-safe \
-  --namespace review --set existingSecret=keep-it-safe-env --wait
-kubectl -n review port-forward service/keep-it-safe 3000:3000
+helm upgrade --install numantia ./deploy/helm/numantia \
+  --namespace review --set existingSecret=numantia-env --wait
+kubectl -n review port-forward service/numantia 3000:3000
 ```
 
 The chart creates a private ClusterIP service, a single non-root runner with a read-only root filesystem and a persistent volume claim retained on uninstall. Configure TLS and routing separately. To use a manual GitHub App key, set privateKeySecret to a Secret containing github.pem and set GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/github.pem in the environment Secret.
 
-Alternatively use the [Terraform module](terraform/keep-it-safe/main.tf) from the repository root with the Helm provider configured for your cluster. The module installs the same chart. Use a single deployment manager per release.
+Alternatively use the [Terraform module](terraform/numantia/main.tf) from the repository root with the Helm provider configured for your cluster. The module installs the same chart. Use a single deployment manager per release.
 
 ```hcl
 provider "helm" {
@@ -99,8 +99,8 @@ provider "helm" {
 }
 
 module "reviews" {
-  source          = "./deploy/terraform/keep-it-safe"
+  source          = "./deploy/terraform/numantia"
   namespace       = "review"
-  existing_secret = "keep-it-safe-env"
+  existing_secret = "numantia-env"
 }
 ```

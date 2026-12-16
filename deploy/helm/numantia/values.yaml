@@ -1,0 +1,5 @@
+image: ghcr.io/ivanyugueros/numantia:v0.3.1
+existingSecret: numantia-env
+storage: 1Gi
+storageClass: ""
+privateKeySecret: ""

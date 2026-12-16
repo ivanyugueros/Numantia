@@ -2,9 +2,9 @@
 :root{--accent:#086350;--line:#dbe5e1;--muted:#546961}
 body{margin:0;background:#f5f8f7;color:#182a24;font:15px/1.5 system-ui,sans-serif}
 .wrap{width:min(1120px,92%);margin:auto}
-header{background:#062e2b;color:#f5fffb}
+header{background:#102324;color:#f5fffb}
 header div,header strong,.row,nav,#filters,.item{display:flex;align-items:center;gap:14px}
-header div{min-height:74px;flex-wrap:wrap}
+header{border-bottom:3px solid #b78a54}header div{min-height:74px;flex-wrap:wrap}
 strong{font-size:21px;letter-spacing:-.7px}
 #repo{color:var(--muted);font:14px monospace;overflow-wrap:anywhere}
 #logout,nav a{margin-left:auto}

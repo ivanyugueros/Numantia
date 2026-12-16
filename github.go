@@ -158,7 +158,7 @@ func (rep Report) passed() bool {
 }
 func (rep Report) comment() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "### Keep It Safe · %s\n\nRisk **%s** · %d/100 · OPA **%s** · commit `%s`\n\n", rep.Decision, rep.Risk, rep.Score, rep.Gate, rep.SHA)
+	fmt.Fprintf(&b, "### Numantia · %s\n\nRisk **%s** · %d/100 · OPA **%s** · commit `%s`\n\n", rep.Decision, rep.Risk, rep.Score, rep.Gate, rep.SHA)
 	for _, f := range rep.Findings {
 		detail := strings.ReplaceAll(strings.Join(strings.Fields(f.Name+" — "+f.Detail), " "), "@", "＠")
 		fmt.Fprintf(&b, "    %-5s [%s · %s r%d] %s\n", strings.ToUpper(f.Status), f.Kind, f.ID, f.Revision, detail)
@@ -192,7 +192,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	var files []File
 	if r.checkRuns && !simulate {
 		var run struct{ ID int64 }
-		if err := r.repoAPI("POST", "check-runs", map[string]string{"name": "Keep It Safe", "head_sha": rep.SHA, "status": "in_progress"}, &run); err != nil {
+		if err := r.repoAPI("POST", "check-runs", map[string]string{"name": env("GITHUB_CHECK_NAME", "Numantia"), "head_sha": rep.SHA, "status": "in_progress"}, &run); err != nil {
 			return rep, err
 		}
 		if run.ID <= 0 {

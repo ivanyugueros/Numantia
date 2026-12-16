@@ -5,14 +5,14 @@ Choose one storage mode per runner installation. Local mode works without Git wr
 | POLICY_MODE | Destination | Activation |
 | --- | --- | --- |
 | `local` (default) | Persistent runner state | Save immediately |
-| `gitops` | `.keep-it-safe/policy.json` in each managed repository | Sync from that project's configured base branch |
-| `central` | `.keep-it-safe/repositories/OWNER/REPO/policy.json` in POLICY_REPOSITORY | Sync from POLICY_BRANCH, default main |
+| `gitops` | `.numantia/policy.json` in each managed repository | Sync from that project's configured base branch |
+| `central` | `.numantia/repositories/OWNER/REPO/policy.json` in POLICY_REPOSITORY | Sync from POLICY_BRANCH, default main |
 
 Each file is one [v1 JSON snapshot](../schemas/policy-v1.json) with checks, inline Rego, risk weights and a parent digest. This keeps policy changes atomic. The central repository can hold separate policies for every project in [an installation](../GOVERNANCE.md). Organization rules, signed bundles, exceptions, plugins, credentials and automatic approval settings remain operator-controlled. Review history, audit records, the approval ledger and a validated policy cache still require a persistent volume.
 
 ## Configure GitHub
 
-1. Choose the policy repository and create its base branch. Protect that branch with a GitHub ruleset requiring pull requests, code owner approval and dismissal of stale approvals. Disallow force pushes and bypasses, including for the writer. For example, put `/.keep-it-safe/ @your-org/security` in `.github/CODEOWNERS`. The runner trusts the branch contents. **GitHub enforces human approval**. Direct pushes could change active policy if the branch is unprotected.
+1. Choose the policy repository and create its base branch. Protect that branch with a GitHub ruleset requiring pull requests, code owner approval and dismissal of stale approvals. Disallow force pushes and bypasses, including for the writer. For example, put `/.numantia/ @your-org/security` in `.github/CODEOWNERS`. The runner trusts the branch contents. **GitHub enforces human approval**. Direct pushes could change active policy if the branch is unprotected.
 2. Create a dedicated fine-grained GitHub token restricted to the destination repositories with **Contents** and **Pull requests** set to read and write. Keep the existing review App or bot separate. Use a private central repository for confidential rules. Policy files include prompts and code and are visible to repository readers. Never embed credentials in rules.
 3. Back up the data volume. Set these values in the runner's secret manager or private Compose `.env`. Leave the last two variables out for per-repository `gitops` mode.
 

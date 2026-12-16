@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keep It Safe · Guardrails</title>
+<title>Numantia · Guardrails</title>
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
 </head>
 <body>
-<header><div class="wrap"><strong><img src="/mark.svg" alt="" width="42" height="42">Keep It Safe</strong><select id="repo" hidden aria-label="Repository"></select><button hidden id="logout">Sign out</button></div></header>
+<header><div class="wrap"><strong><img src="/mark.svg" alt="" width="42" height="42">Numantia</strong><select id="repo" hidden aria-label="Repository"></select><button hidden id="logout">Sign out</button></div></header>
 <main class="wrap">
 <form id="login" class="panel">
 <img src="/mark.svg" alt="" width="56" height="56"><small>ADMIN CONSOLE</small><h1>Review guardrails</h1>
@@ -38,8 +38,8 @@
 <p>Add this one-time value as the Actions secret <b>RUN_TOKEN</b>. Store it securely before continuing.</p>
 <label>CI token<input readonly type="password" id="ciSecret"></label>
 <button id="reveal">Show token</button>
-<p>Set the Actions variable <b>RUNNER_URL</b> to the HTTPS address reachable from CI. Save the workflow as <code>.github/workflows/keep-it-safe.yml</code> on your default branch.</p>
-<a id="download" download="keep-it-safe.yml">Download GitHub workflow</a></details>
+<p>Set the Actions variable <b>RUNNER_URL</b> to the HTTPS address reachable from CI. Save the workflow as <code>.github/workflows/numantia.yml</code> on your default branch.</p>
+<a id="download" download="numantia.yml">Download GitHub workflow</a></details>
 <hr><button class="primary" id="finish">Open dashboard</button>
 </div></section>
 <section hidden id="workspace">

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="Keep It Safe — self-hosted pull request reviews">
+  <img src="docs/assets/banner.svg" width="100%" alt="Numantia — self-hosted pull request reviews">
 </p>
 
 <p align="center">
@@ -18,9 +18,9 @@
   <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml">Download builds</a>
 </p>
 
-**Keep It Safe** reviews GitHub pull requests on your infrastructure. Define rules in a dashboard or Git, add optional AI checks, and get one review showing what passed, what was flagged, and why.
+**Numantia** (formerly Keep It Safe) reviews GitHub pull requests on your infrastructure. Define rules in a dashboard or Git, add optional AI checks, and get one review showing what passed, what was flagged, and why.
 
-![Keep It Safe dashboard showing four checks and manual approval for an example repository](docs/assets/dashboard.png)
+![Numantia dashboard showing four checks and manual approval for an example repository](docs/assets/dashboard.png)
 
 ## Native GitHub reviews
 
@@ -32,7 +32,7 @@ Choose **local**, **per-repository GitOps** or **centralized GitOps**. In Git mo
 
 ## Policy decisions with Open Policy Agent
 
-Keep It Safe embeds [OPA](https://www.openpolicyagent.org/) in the Go binary. AI and plugins provide evidence. A [Rego v1 policy](policies/gate.rego) decides whether to block, request human review or approve. Existing JSON checks work without migration. No separate OPA server is required.
+Numantia embeds [OPA](https://www.openpolicyagent.org/) in the Go binary. AI and plugins provide evidence. A [Rego v1 policy](policies/gate.rego) decides whether to block, request human review or approve. Existing JSON checks work without migration. No separate OPA server is required.
 
 To try a rule, select **New check → OPA / Rego**, validate the starter module and save it disabled. Enable it in a simulation draft first. See the [Rego guide](policies/README.md) for the input contract, YAML, signed bundles and tests.
 
@@ -63,34 +63,34 @@ Use your own infrastructure, GitHub.com or GitHub Enterprise Server, and optiona
 
 ### Run a prebuilt Docker image
 
-Run Keep It Safe directly from the public GitHub Container Registry. Docker selects the image for your CPU. No GitHub login or Go installation is required.
+Run Numantia directly from the public GitHub Container Registry. Docker selects the image for your CPU. No GitHub login or Go installation is required.
 
 ```sh
 export ADMIN_TOKEN="$(openssl rand -hex 32)"
-docker run -d --name keep-it-safe --restart unless-stopped \
-  -p 127.0.0.1:3000:3000 -v keep-it-safe-data:/data \
+docker run -d --name numantia --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 -v numantia-data:/data \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e ADMIN_TOKEN ghcr.io/ivanyugueros/keep-it-safe:v0.3.0
+  -e ADMIN_TOKEN ghcr.io/ivanyugueros/numantia:v0.3.1
 ```
 
 Open [the console](http://127.0.0.1:3000). Use `printf '%s\n' "$ADMIN_TOKEN"` in a private terminal to get your sign-in token and store it in a password manager. Enter your repository and branch, save the CI token, then [connect CI](#connect-ci). For live reviews, configure a [GitHub App](deploy/github-app.md) or pass a dedicated bot token with `-e GITHUB_TOKEN` when creating the container. To enable AI checks, also pass `-e OPENAI_API_KEY` from your environment.
 
 ### Docker Compose and offline installs
 
-Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.0) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
+Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.1) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
 
 ```sh
 set -eu
 arch=amd64
-url=https://github.com/ivanyugueros/pr-runner/releases/download/v0.3.0
-archive=keep-it-safe-linux-$arch.tar.gz
+url=https://github.com/ivanyugueros/pr-runner/releases/download/v0.3.1
+archive=numantia-linux-$arch.tar.gz
 for file in "$archive" SHA256SUMS compose.yaml; do
   curl -fsSLO "$url/$file"
 done
 sha256sum --check --ignore-missing SHA256SUMS
 docker load -i "$archive"
 umask 077
-printf 'ADMIN_TOKEN=%s\nKEEP_IT_SAFE_IMAGE=keep-it-safe:v0.3.0-%s\n' "$(openssl rand -hex 32)" "$arch" > .env
+printf 'ADMIN_TOKEN=%s\nNUMANTIA_IMAGE=numantia:v0.3.1-%s\n' "$(openssl rand -hex 32)" "$arch" > .env
 docker compose up -d
 ```
 
@@ -98,7 +98,7 @@ Open [the console](http://127.0.0.1:3000), sign in with the admin token from `.e
 
 To post reviews, [connect a GitHub App](deploy/github-app.md) or add a dedicated `GITHUB_TOKEN` to `.env` and run `docker compose up -d` again. [Connect CI](#connect-ci) over HTTPS. Localhost is only reachable on your own machine. Automatic approval and AI checks are opt-in.
 
-**Registry users** can set `KEEP_IT_SAFE_IMAGE=ghcr.io/ivanyugueros/keep-it-safe:v0.3.0` to pull directly. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
+**Registry users** can set `NUMANTIA_IMAGE=ghcr.io/ivanyugueros/numantia:v0.3.1` to pull directly. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
 
 ### Build from source
 
@@ -123,14 +123,14 @@ For a native installation, use Go 1.26 or newer. Export the variables from your 
 
 ## Connect CI
 
-GitHub Actions, CircleCI or any HTTPS client sends the PR number and head commit. Keep It Safe reads the patch from GitHub and posts a review against that commit. It never checks out or executes submitted code. Keep builds and tests in isolated CI jobs.
+GitHub Actions, CircleCI or any HTTPS client sends the PR number and head commit. Numantia reads the patch from GitHub and posts a review against that commit. It never checks out or executes submitted code. Keep builds and tests in isolated CI jobs.
 
 Expose the service through an HTTPS reverse proxy reachable from your CI workers. Limit external access to POST /api/v1/run, keep the console on a private network, rate-limit requests and allow time for model calls. Configure `RUNNER_URL` as the HTTPS origin without a trailing slash and `RUN_TOKEN` as a masked CI secret. CI needs neither the GitHub bot token nor the OpenAI key.
 
 | Provider | Setup |
 | --- | --- |
 | GitHub Actions | Copy [the workflow](integrations/github.yml) to `.github/workflows/review.yml` in the target repository. Set the Actions variable and secret above. In this repository the workflow is preinstalled and skips until the URL is configured. |
-| CircleCI | Merge [the example](integrations/circleci.yml) into `.circleci/config.yml`. Use a restricted `keep-it-safe` context in trusted PR pipelines only. Supply `PR_NUMBER` when the integration omits PR metadata. |
+| CircleCI | Merge [the example](integrations/circleci.yml) into `.circleci/config.yml`. Use a restricted `numantia` context in trusted PR pipelines only. Supply `PR_NUMBER` when the integration omits PR metadata. |
 | Other CI | Run [run.sh](integrations/run.sh) from a trusted copy with `PR_NUMBER`, `PR_SHA`, `RUNNER_URL` and `RUN_TOKEN`. Requires POSIX sh and curl 7.76+. |
 
 Use the PR head SHA, never the temporary merge commit. The GitHub trigger uses the base workflow with no checkout. Do not execute PR code in a job carrying secrets. Fork PRs can trigger reviews and model costs. Restrict triggers or require maintainer approval when necessary.
@@ -203,6 +203,7 @@ The standalone eval command tests recorded outputs with exact, required and forb
 
 | Version | What shipped |
 | --- | --- |
+| [v0.3.1](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.1) | Numantia branding, CLI, container and chart. [Upgrade from Keep It Safe](deploy/upgrade.md). |
 | [v0.3.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.0) | GitHub App registration, signed webhooks, GitHub Checks with inline annotations, policy templates, Helm, Terraform, a GitHub Action and a CircleCI inline orb. |
 | [v0.2.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.2.0) | Dashboard edits can open policy PRs in each project or a central repository. The runner syncs policies after merge. |
 | [v0.1.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.1.0) | Self-hosted Go runner, dashboard, deterministic and optional AI checks, OPA policies, Docker images and CI integrations. |

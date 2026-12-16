@@ -1,4 +1,4 @@
-// Package sdk defines the Keep It Safe v1 HTTPS plugin protocol.
+// Package sdk defines the Numantia v1 HTTPS plugin protocol.
 package sdk
 
 import (

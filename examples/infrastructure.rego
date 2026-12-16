@@ -1,4 +1,4 @@
-package keepitsafe.pullrequest
+package numantia.pullrequest
 
 import rego.v1
 

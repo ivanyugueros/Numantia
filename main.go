@@ -144,7 +144,7 @@ func run() error {
 			return nil
 		}
 	}
-	return errors.New("usage: keep-it-safe init owner/repository | keep-it-safe serve | keep-it-safe eval < cases.json | keep-it-safe review < changes.diff")
+	return errors.New("usage: numantia init owner/repository | numantia serve | numantia eval < cases.json | numantia review < changes.diff")
 }
 
 func main() {

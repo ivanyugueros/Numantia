@@ -1,6 +1,6 @@
-name: Keep It Safe PR review
-description: Trigger a self-hosted Keep It Safe review without checking out pull request code
-author: Keep It Safe
+name: Numantia PR review
+description: Trigger a self-hosted Numantia review without checking out pull request code
+author: Numantia
 branding:
   icon: shield
   color: green

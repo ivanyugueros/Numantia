@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 318" width="1200" height="318" role="img" aria-labelledby="title description">
-  <title id="title">Keep It Safe</title>
-  <desc id="description">Self-hosted pull request reviews. Git branches flow through a mint shield.</desc>
+  <title id="title">Numantia</title>
+  <desc id="description">Self-hosted pull request reviews. Git branches flow through a bronze shield.</desc>
   <defs>
     <radialGradient id="sky" cx="77%" cy="47%" r="80%">
-      <stop stop-color="#106158"/><stop offset=".48" stop-color="#073731"/><stop offset="1" stop-color="#041f21"/>
+      <stop stop-color="#174a43"/><stop offset=".48" stop-color="#102b2b"/><stop offset="1" stop-color="#0b171b"/>
     </radialGradient>
     <linearGradient id="mint" x1="0" x2="0.8" y1="0" y2="1">
       <stop stop-color="#d8ffbc"/><stop offset=".55" stop-color="#68f5bc"/><stop offset="1" stop-color="#24d9b2"/>
@@ -24,12 +24,12 @@
       <g fill="none" stroke="#5ad6b7" stroke-width="2">
         <path opacity=".34" d="M520 38H720Q740 38 755 53L810 108H1030L1081 57Q1095 43 1115 43H1230M520 277H709Q728 277 742 263L802 203H1061L1119 261Q1133 275 1154 275H1210"/>
         <path d="M510 154H1200" opacity=".64"/>
-        <path stroke="#bfa9ff" d="M512 224H735Q750 224 766 208L803 171Q820 154 835 154H1003Q1022 154 1037 139L1072 104Q1088 88 1105 88H1210"/>
+        <path stroke="#dda568" d="M512 224H735Q750 224 766 208L803 171Q820 154 835 154H1003Q1022 154 1037 139L1072 104Q1088 88 1105 88H1210"/>
         <path stroke="#87ffcf" d="M505 92H754Q773 92 786 105L820 139Q835 154 853 154H1010Q1031 154 1046 169L1085 208Q1098 221 1122 221H1210"/>
       </g>
       <g fill="#083d39" stroke-width="3">
         <g stroke="#82f5c2"><circle cx="729" cy="92" r="6"/><circle cx="820" cy="139" r="6"/><circle cx="1140" cy="221" r="6"/><circle cx="1080" cy="154" r="6"/></g>
-        <g stroke="#bfa9ff"><circle cx="766" cy="208" r="6"/><circle cx="1127" cy="88" r="6"/></g>
+        <g stroke="#dda568"><circle cx="766" cy="208" r="6"/><circle cx="1127" cy="88" r="6"/></g>
       </g>
     </g>
     <g transform="translate(934 158)">
@@ -37,16 +37,16 @@
         <circle r="141" opacity=".14"/><circle r="127" stroke-dasharray="2 7" opacity=".56"/>
         <use href="#shield" transform="scale(1.13)" fill="#073733" stroke-width="2"/>
       </g>
-      <use href="#shield" fill="url(#mint)"/>
-      <path fill="none" stroke="#073c37" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M-47-5-10 33 47-31M-10 33V-25"/>
-      <g fill="#073c37"><circle cx="-47" cy="-5" r="13"/><circle cx="-10" cy="-31" r="13"/><circle cx="47" cy="-31" r="13"/></g>
+      <use href="#shield" fill="#102324" stroke="#e4b578" stroke-width="8"/>
+      <path fill="none" stroke="url(#mint)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" d="M-39 21V-40L39 21V-40"/>
+      <g fill="#e4b578"><circle cx="-39" cy="21" r="13"/><circle cx="39" cy="-40" r="13"/></g>
       <g fill="#c6ffaf"><use href="#star" x="-112" y="-94"/><use href="#star" x="125" y="74"/></g>
-      <use href="#star" x="94" y="-102" fill="#cbb1ff"/>
+      <use href="#star" x="94" y="-102" fill="#ebba7a"/>
     </g>
     <g font-family="Liberation Sans, Arial, sans-serif">
-      <text x="66" y="81" font-size="17" font-weight="700" letter-spacing="3.1" fill="#84f1c0">SELF-HOSTED PR REVIEWS</text>
-      <text x="60" y="184" font-size="100" font-weight="700" letter-spacing="-5.5" fill="#f3fff9">Keep It <tspan fill="#82f6c1">Safe</tspan></text>
-      <text x="65" y="242" font-size="27" fill="#c0dcd5">Custom rules, AI checks and risk-based approvals.</text>
+      <text x="66" y="81" font-size="17" font-weight="700" letter-spacing="3.1" fill="#e4b578">SELF-HOSTED PR REVIEWS</text>
+      <text x="60" y="184" font-size="100" font-weight="700" letter-spacing="-5.5" fill="#f3fff9">Numantia</text>
+      <text x="65" y="242" font-size="27" fill="#c0dcd5">Every merge must earn its passage.</text>
     </g>
   </g>
 </svg>

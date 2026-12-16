@@ -11,3 +11,4 @@ data/
 *.events/
 .terraform/
 *.tfstate*
+/numantia

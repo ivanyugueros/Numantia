@@ -21,17 +21,18 @@ import (
 var web embed.FS
 
 type State struct {
-	GitBaseline    map[string]int
-	PolicyBlob     string
-	Repository     string
-	GovernanceHash string
-	Risk           *RiskPolicy
-	Audit          []Event
-	Labels         map[string]string
-	Blocked        map[string]bool
-	Reserved       map[string]bool
-	History        []Check
-	Reports        []Report
+	GitBaseline     map[string]int
+	PolicyBlob      string
+	PolicyDirectory string
+	Repository      string
+	GovernanceHash  string
+	Risk            *RiskPolicy
+	Audit           []Event
+	Labels          map[string]string
+	Blocked         map[string]bool
+	Reserved        map[string]bool
+	History         []Check
+	Reports         []Report
 }
 type App struct {
 	inbox      *inbox
@@ -287,7 +288,7 @@ func serve() error {
 		return err
 	}
 	addr := env("LISTEN", "127.0.0.1:3000")
-	fmt.Println("Keep It Safe listening on", addr)
+	fmt.Println("Numantia listening on", addr)
 	server := http.Server{Addr: addr, Handler: service, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}
 	return server.ListenAndServe()
 }

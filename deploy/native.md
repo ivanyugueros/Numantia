@@ -7,7 +7,7 @@ Choose one trigger per repository. The native integration receives signed GitHub
 1. Deploy one runner with persistent storage, a random `ADMIN_TOKEN` and `PUBLIC_URL=https://review.example.org` set to your real HTTPS origin. For [Docker](../README.md#start-the-web-console), add `-e PUBLIC_URL=https://review.example.org` before the image. Leave REPOSITORY, INSTALLATION_FILE and preconfigured App variables unset for first-run registration.
 2. Route **POST /github/webhook** from GitHub through your HTTPS proxy. Preserve the request body, X-Hub-Signature-256 and X-GitHub-Event headers. Keep the console private. The registering admin's browser needs access to **GET /github/app/callback** on the configured origin. Exclude callback query strings from proxy logs.
 3. Sign in, enter the exact repository and base branch, and choose **Register GitHub App**. For an organization, enter its GitHub login first. Confirm the private App on GitHub within ten minutes. Install it on the intended repository and return to the original tab. Select **Save repository** and **Verify installation**.
-4. Choose **Open dashboard**. Pick a template under Checks or use the default checks. Save the rule or propose it through [GitOps](gitops.md). Open a small test PR. Look for **Keep It Safe** in GitHub Checks and a review comment. Review the result in **Run history** before requiring the check in branch protection. Enable automatic approval separately only after reviewing the approval rules.
+4. Choose **Open dashboard**. Pick a template under Checks or use the default checks. Save the rule or propose it through [GitOps](gitops.md). Open a small test PR. Look for **Numantia** in GitHub Checks and a review comment. Review the result in **Run history** before requiring the check in branch protection. Enable automatic approval separately only after reviewing the approval rules.
 
 The App requests Contents read, Pull requests write and Checks write. Registration keeps only the App ID, slug, private key and webhook secret in a mode-0600 file beside STATE_FILE ending in `.github-app`. Encrypt and restrict the volume and backups. If registration expires, restart it from the wizard. Remove any abandoned App in GitHub settings. To rotate credentials, switch to an operator-mounted key and matching webhook secret and restart.
 
@@ -33,13 +33,13 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: ivanyugueros/pr-runner@v0.3.0
+      - uses: ivanyugueros/pr-runner@v0.3.1
         with:
           runner-url: ${{ vars.RUNNER_URL }}
           run-token: ${{ secrets.RUN_TOKEN }}
 ```
 
-The [CircleCI orb source](../integrations/orb.yml) is available as an [inline orb](../integrations/circleci.yml). Copy the inline example into a trusted pipeline and restrict the keep-it-safe context. No registry namespace is required. Set PR_NUMBER and PR_SHA if CircleCI omits PR metadata. Keep credentials away from fork-controlled steps.
+The [CircleCI orb source](../integrations/orb.yml) is available as an [inline orb](../integrations/circleci.yml). Copy the inline example into a trusted pipeline and restrict the numantia context. No registry namespace is required. Set PR_NUMBER and PR_SHA if CircleCI omits PR metadata. Keep credentials away from fork-controlled steps.
 
 ## Live validation
 

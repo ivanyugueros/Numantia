@@ -1,5 +1,5 @@
 version: 2.1
-description: Trigger a Keep It Safe review using a restricted context
+description: Trigger a Numantia review using a restricted context
 jobs:
   review:
     docker:

@@ -1,4 +1,4 @@
-name: Export Keep It Safe policy
+name: Export Numantia policy
 on: workflow_dispatch
 permissions: {}
 jobs:
@@ -18,6 +18,6 @@ jobs:
           test -s policy.json
       - uses: actions/upload-artifact@v4
         with:
-          name: keep-it-safe-policy
+          name: numantia-policy
           path: policy.json
           retention-days: 1

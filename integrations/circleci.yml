@@ -1,7 +1,7 @@
 version: 2.1
 orbs:
-  keep-it-safe:
-    description: Trigger a Keep It Safe review using a restricted context
+  numantia:
+    description: Trigger a Numantia review using a restricted context
     jobs:
       review:
         docker:
@@ -25,5 +25,5 @@ orbs:
 workflows:
   guardrails:
     jobs:
-      - keep-it-safe/review:
-          context: keep-it-safe
+      - numantia/review:
+          context: numantia

@@ -14,11 +14,11 @@ variable "namespace" {
 }
 variable "name" {
   type    = string
-  default = "keep-it-safe"
+  default = "numantia"
 }
 variable "existing_secret" {
   type    = string
-  default = "keep-it-safe-env"
+  default = "numantia-env"
 }
 variable "private_key_secret" {
   type    = string
@@ -32,7 +32,7 @@ variable "storage_class" {
 resource "helm_release" "runner" {
   name      = var.name
   namespace = var.namespace
-  chart     = "${path.module}/../../helm/keep-it-safe"
+  chart     = "${path.module}/../../helm/numantia"
   atomic    = true
   wait      = true
   values = [yamlencode({

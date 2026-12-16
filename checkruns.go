@@ -76,6 +76,6 @@ func (r Runner) finishCheck(id int64, rep Report, checks []Check, files []File, 
 			break
 		}
 	}
-	output := map[string]any{"title": "Keep It Safe · " + conclusion, "summary": summary, "annotations": annotations}
+	output := map[string]any{"title": "Numantia · " + conclusion, "summary": summary, "annotations": annotations}
 	return r.repoAPI("PATCH", fmt.Sprintf("check-runs/%d", id), map[string]any{"status": "completed", "conclusion": conclusion, "output": output}, nil)
 }
