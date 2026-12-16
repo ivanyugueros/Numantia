@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -84,6 +85,10 @@ func newFleet() (*Fleet, error) {
 	if cfg.Version != "v1" || len(cfg.Repositories) == 0 {
 		return nil, errors.New("installation requires apiVersion v1 and repositories")
 	}
+	signed, err := signedPolicy(os.Getenv("OPA_BUNDLE"), os.Getenv("OPA_PUBLIC_KEY"))
+	if err != nil {
+		return nil, err
+	}
 	orgs := map[string][]Check{}
 	for owner, rules := range cfg.Organizations {
 		if _, exists := orgs[strings.ToLower(owner)]; exists {
@@ -93,7 +98,7 @@ func newFleet() (*Fleet, error) {
 		ids := map[string]bool{}
 		for _, raw := range rules {
 			c, err := parseCheck(raw)
-			if err != nil || !strings.HasPrefix(c.ID, "org-") || ids[c.ID] {
+			if err != nil || !strings.HasPrefix(c.ID, "org-") || c.ID == signedID || ids[c.ID] {
 				return nil, fmt.Errorf("invalid or duplicate organization check for %s", owner)
 			}
 			orgs[owner] = append(orgs[owner], c)
@@ -165,6 +170,9 @@ func newFleet() (*Fleet, error) {
 			}
 		}
 		a.exceptions = pr.Exceptions
+		if signed != nil {
+			a.org = append(slices.Clone(a.org), *signed)
+		}
 		if err := a.load(); err != nil {
 			return nil, err
 		}
@@ -184,7 +192,7 @@ func newFleet() (*Fleet, error) {
 	for _, a := range f.apps {
 		a.names = f.names
 		// Persist governance changes only after validating every project.
-		if path != "" {
+		if path != "" || signed != nil || a.state.GovernanceHash != "" {
 			data, _ := json.Marshal(map[string]any{"branch": a.Branch, "autoApprove": a.Approve, "inherited": a.org, "exceptions": a.exceptions})
 			hash := digest(data)
 			if hash != a.state.GovernanceHash {

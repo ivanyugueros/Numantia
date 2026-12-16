@@ -147,6 +147,17 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	defer a.busy.Unlock()
 	next := a.state
 	switch r.URL.Path {
+	case "/api/v1/rego/validate":
+		var draft struct{ Source string }
+		if strict(data, &draft) != nil || len([]rune(draft.Source)) > 16384 {
+			http.Error(w, "Expected source with at most 16384 characters", 400)
+			return
+		}
+		if _, err := compilePolicy(draft.Source); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		send(w, map[string]bool{"valid": true})
 	case "/api/v1/policy", "/api/v1/simulate", "/api/v1/feedback":
 		a.manage(w, r, data)
 		return

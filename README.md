@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml"><img alt="Build and test status" src="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml/badge.svg?branch=main"></a>
-  <a href="go.mod"><img alt="Go 1.23 or newer" src="https://img.shields.io/badge/Go-1.23%2B-087e97?logo=go&amp;logoColor=white"></a>
+  <a href="go.mod"><img alt="Go 1.26 or newer" src="https://img.shields.io/badge/Go-1.26%2B-087e97?logo=go&amp;logoColor=white"></a>
   <a href="deploy/README.md"><img alt="Docker and Kubernetes" src="https://img.shields.io/badge/Docker-Kubernetes-315fc2?logo=docker&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-147655"></a>
 </p>
@@ -20,6 +20,12 @@
 **Keep It Safe** reviews GitHub pull requests on your infrastructure. Define rules in a dashboard or Git, add optional AI checks, and get one review showing what passed, what was flagged, and why.
 
 ![Keep It Safe dashboard showing four checks and manual approval for an example repository](docs/assets/dashboard.png)
+
+## Policy decisions with Open Policy Agent
+
+Keep It Safe embeds [OPA](https://www.openpolicyagent.org/) in the Go binary. AI and plugins provide evidence. A [Rego v1 policy](policies/gate.rego) decides whether to block, request human review or approve. Existing JSON checks work without migration. No separate OPA server is required.
+
+To try a rule, select **New check → OPA / Rego**, validate the starter module and save it disabled. Enable it in a simulation draft first. See the [Rego guide](policies/README.md) for the input contract, YAML, signed bundles and tests.
 
 ## What you can do
 
@@ -63,7 +69,7 @@ curl -fsS http://127.0.0.1:3000/healthz
 
 Open [the console](http://127.0.0.1:3000) and enter `ADMIN_TOKEN`. Select **New check**, choose a type, write a rule and save. Select an existing check to edit it, disable it or inspect earlier revisions. **Run history** shows the last 100 posted reviews. Refresh after a CI run. The browser keeps the token in memory until reload or sign-out.
 
-For a native installation, use Go 1.23 or newer. Export the variables from your environment manager and run `go run . serve`. The process defaults to loopback port 3000 and `data/state.json`. Override with `LISTEN` and `STATE_FILE`.
+For a native installation, use Go 1.26 or newer. Export the variables from your environment manager and run `go run . serve`. The process defaults to loopback port 3000 and `data/state.json`. Override with `LISTEN` and `STATE_FILE`.
 
 ## Connect CI
 
@@ -108,6 +114,7 @@ Every check conforms to [JSON Schema v1](schemas/check-v1.json), also available 
 | lines | Additions plus deletions exceed the integer in the rule |
 | path | A Go regular expression matches the old or current path |
 | added | A Go regular expression matches an added line without its diff prefix |
+| rego | An isolated Rego v1 module returns a denial or false allow |
 | plugin | A registered HTTPS plugin returns a flag |
 | ai | A configured model evaluates the written policy and returns a flag with evidence |
 

@@ -24,7 +24,7 @@ Only use trusted HTTPS endpoints. They receive the corresponding credentials and
 
 For a prebuilt executable, open a successful **Keep It Safe** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./keep-it-safe init owner/project` to generate .env before configuring your service.
 
-Alternatively, build on the target with Go 1.23+ or cross-compile from another machine.
+Alternatively, build on the target with Go 1.26+ or cross-compile from another machine.
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -o keep-it-safe .

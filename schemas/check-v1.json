@@ -11,9 +11,10 @@
     "revision": {"type":"integer","minimum":1,"maximum":2147483647},
     "name": {"type":"string","pattern":"^[^\\r\\n]+$","minLength":1,"maxLength":80},
     "enabled": {"type":"boolean"},
-    "kind": {"enum":["lines","path","added","ai","plugin"]},
-    "rule": {"type":"string","minLength":1,"maxLength":1000}
+    "kind": {"enum":["lines","path","added","ai","plugin","rego"]},
+    "rule": {"type":"string","minLength":1,"maxLength":16384}
   },
+  "allOf":[{"if":{"properties":{"kind":{"const":"rego"}}},"else":{"properties":{"rule":{"maxLength":1000}}}}],
   "if":{"properties":{"kind":{"const":"lines"}}},
   "then":{"properties":{"rule":{"pattern":"^[1-9][0-9]{0,5}$"}}}
 }

@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 type Event struct{ Time, Actor, Action, Detail string }
@@ -74,6 +75,14 @@ func (a *App) manage(w http.ResponseWriter, r *http.Request, data []byte) {
 	bad := func(err error) { http.Error(w, err.Error(), 400) }
 	switch r.URL.Path {
 	case "/api/v1/policy":
+		if strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) == "application/yaml" {
+			raw, err := policyJSON(data)
+			if err != nil {
+				bad(err)
+				return
+			}
+			data = raw
+		}
 		var p Policy
 		if err := strict(data, &p); err != nil {
 			bad(err)

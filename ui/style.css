@@ -104,3 +104,8 @@ nav button:hover{color:var(--accent);background:transparent}
   nav button{display:none}
   #mobile-nav{display:block;color:var(--accent);font-weight:600;min-width:0;max-width:65%;font-size:14px}
 }
+dialog.rego-editor{width:min(720px,94%);max-height:94vh}
+.rego-editor #rule{background:#092f2b;color:#e3fff7;font:14px/1.5 monospace;tab-size:2}
+#compile-result{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;margin-top:8px}
+#rego-tools{margin-top:12px}
+.icon.rego{background:#e2eefc;color:#2156a2}

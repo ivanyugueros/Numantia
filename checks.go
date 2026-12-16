@@ -67,6 +67,11 @@ func parseCheck(data []byte) (Check, error) {
 			return c, err
 		}
 	}
+	if c.Kind == "rego" {
+		if _, err := compilePolicy(c.Rule); err != nil {
+			return c, err
+		}
+	}
 	if c.Kind == "plugin" && !pluginID.MatchString(c.Rule) {
 		return c, errors.New("invalid plugin name")
 	}

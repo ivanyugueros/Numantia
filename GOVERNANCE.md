@@ -48,6 +48,10 @@ For a manual GitHub export in a private repository, install [export-policy.yml](
 
 Admin API clients select a repository with the X-Repository header. A sync token automatically selects its assigned repository. Both GET and POST /api/v1/policy return the current snapshot.
 
+### Rego and YAML
+
+The [embedded OPA guide](policies/README.md) explains how to add Rego checks to a policy snapshot, enforce a signed rule on every repository, and test decisions. The policy API accepts JSON or a single YAML document with Content-Type application/yaml. The sync script detects .yaml and .yml paths. The example GitHub workflow, browser draft and exports use JSON.
+
 ## Score and simulate changes
 
 The risk section of a snapshot accepts weights from 0 to 100. This example adds points when billing files change and when the PR author is outside the configured owners.

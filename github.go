@@ -28,6 +28,7 @@ type Pull struct {
 	Additions, Deletions int
 }
 type Report struct {
+	Gate                               string
 	ID, Model, PolicyHash              string
 	Score                              int
 	Factors                            []string
@@ -146,7 +147,7 @@ func (rep Report) passed() bool {
 }
 func (rep Report) comment() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "### Keep It Safe · %s\n\nRisk **%s** · %d/100 · commit `%s`\n\n", rep.Decision, rep.Risk, rep.Score, rep.SHA)
+	fmt.Fprintf(&b, "### Keep It Safe · %s\n\nRisk **%s** · %d/100 · OPA **%s** · commit `%s`\n\n", rep.Decision, rep.Risk, rep.Score, rep.Gate, rep.SHA)
 	for _, f := range rep.Findings {
 		detail := strings.ReplaceAll(strings.Join(strings.Fields(f.Name+" — "+f.Detail), " "), "@", "＠")
 		fmt.Fprintf(&b, "    %-5s [%s · %s r%d] %s\n", strings.ToUpper(f.Status), f.Kind, f.ID, f.Revision, detail)
@@ -161,7 +162,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	var p Pull
 	rep := Report{Number: n, Time: time.Now().UTC().Format(time.RFC3339), Risk: "manual", Decision: "Review required"}
 	rep.ID = digest([]any{n, time.Now().UnixNano(), r.Repo})
-	rep.PolicyHash = digest([]any{checks, risk})
+	rep.PolicyHash = digest([]any{checks, risk, gateSource})
 	rep.Model = r.Model
 	if rep.Model == "" {
 		rep.Model = "gpt-4.1-mini"
@@ -181,8 +182,13 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	err := r.github(path+"/files?per_page=100", nil, &files)
 	ok := err == nil && complete(p, files)
 	deterministic := false
+	var policies []Check
 	for _, c := range checks {
 		if !c.Enabled {
+			continue
+		}
+		if c.Kind == "rego" {
+			policies = append(policies, c)
 			continue
 		}
 		if c.Kind != "ai" && c.Kind != "plugin" {
@@ -201,15 +207,20 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	}
 	risk.score(p, files, &rep)
 	event := "COMMENT"
-	if rep.passed() && rep.Score <= risk.MaxLow && (simulate || !r.state.Blocked[rep.key()]) && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
+	verified := false
+	if ok && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
 		candidate := p
 		if simulate {
 			candidate.State = "open"
 		}
 		var diff string
 		if r.github(path, nil, &diff) == nil && lowRisk(candidate, r.Repo, r.Branch, files, diff) {
-			rep.Risk = "low"
+			verified = true
 		}
+	}
+	rep.Gate = r.applyPolicies(&rep, p, files, policies, risk, ok, deterministic, verified, simulate)
+	if rep.Gate != "block" && verified && rep.Score <= risk.MaxLow {
+		rep.Risk = "low"
 	}
 	var current Pull
 	if err := r.github(path, nil, &current); err != nil {
@@ -222,14 +233,17 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 		rep.Decision = "Manual review"
 		if !rep.passed() {
 			rep.Decision = "Blocked"
-		} else if rep.Risk == "low" {
+		} else if rep.Gate == "approve" {
 			rep.Decision = "Eligible"
 		}
 		return rep, nil
 	}
-	approved, err := r.recordDecision(&rep, r.Approve && rep.Risk == "low")
+	approved, err := r.recordDecision(&rep, r.Approve && rep.Gate == "approve" && rep.passed() && rep.Risk == "low")
 	if err != nil {
 		return rep, errors.New("unable to persist review decision")
+	}
+	if rep.Gate == "block" {
+		rep.Decision = "Blocked"
 	}
 	if approved {
 		event = "APPROVE"

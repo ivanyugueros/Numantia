@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id)
-const labels = {plugin:'External plugin',path:'Protected path', added:'Added text', lines:'Change size', ai:'AI review'}
+const labels = {rego:'OPA / Rego',plugin:'External plugin',path:'Protected path', added:'Added text', lines:'Change size', ai:'AI review'}
 const tips = {
+  rego:'Rego v1 · Define a boolean allow in keepitsafe.pullrequest. Any deny message blocks approval. Use Policy & simulation to test on past PRs.',
   plugin:'Enter the registered plugin name. Enabled plugins receive patches, including during simulations.',
   path:'Go regular expression matched against new and old file paths.',
   added:'Go regular expression matched against each added line.',
@@ -18,6 +19,7 @@ const outlines = {
   added:'M9 5 2 12l7 7m6-14 7 7-7 7',
   lines:'M4 6h16M4 12h11M4 18h7',
   ai:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6',
+  rego:'M9 4H5v16h4m6-16h4v16h-4M9 12l2 2 4-5',
   plugin:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0ZM12 18v4',
   new:'M12 5v14M5 12h14',
   refresh:'M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 15-1l.4 3M4 13l.4 3a8 8 0 0 0 15-1',
@@ -87,7 +89,7 @@ function render(){
     for(const run of state.reports||[]){
       const row=node('details','')
       row.append(node('summary','#'+run.Number+' · '+run.Decision+' · '+run.Time),
-        node('p',run.SHA+' · '+run.Risk+' risk · '+(run.Score??'—')+'/100'),node('p',(run.Factors||[]).join(' · ')))
+        node('p',run.SHA+(run.Gate?' · OPA '+run.Gate:'')+' · '+run.Risk+' risk · '+(run.Score??'—')+'/100'),node('p',(run.Factors||[]).join(' · ')))
       for(const f of run.Findings){
         row.append(node('p',f.Status.toUpperCase()+' · '+f.Name+' r'+f.Revision+' — '+f.Detail))
         if(run.ID&&f.Kind==='ai'&&f.Status==='flag'){
@@ -159,7 +161,46 @@ $('repo').onchange=async()=>{
 }
 $('search').oninput=$('type').onchange=render
 $('new').onclick=()=>edit()
-$('kind').onchange=()=>$('hint').textContent=tips[$('kind').value]
+const starterRego=`package keepitsafe.pullrequest
+
+import rego.v1
+
+default allow := false
+
+deny contains "Infrastructure changes need owner review" if {
+    some file in input.files
+    startswith(file.path, "infrastructure/")
+}
+
+allow if {
+    input.all_checks_passed
+    count(deny) == 0
+    input.risk_score <= 30
+}`
+$('kind').onchange=()=>{
+  const rego=$('kind').value==='rego'
+  const rule=$('rule')
+  $('hint').textContent=tips[$('kind').value]
+  $('rego-tools').hidden=!rego
+  $('compile-result').textContent=''
+  rule.closest('dialog').classList.toggle('rego-editor',rego)
+  rule.maxLength=rego?16384:1000
+  rule.rows=rego?15:3
+  rule.spellcheck=!rego
+  if(rego&&!rule.value)rule.value=starterRego
+  if(!rego&&rule.value===starterRego)rule.value=''
+}
+$('rule').oninput=()=>$('compile-result').textContent=''
+$('compile').onclick=async()=>{
+  const source=$('rule').value
+  $('compile').disabled=true
+  try{
+    await request('rego/validate',{source})
+    if(source===$('rule').value)$('compile-result').textContent='Compiled successfully'
+  }catch(err){
+    if(source===$('rule').value)$('compile-result').textContent=err.message
+  }finally{$('compile').disabled=false}
+}
 $('close').onclick=()=>document.querySelector('dialog').close()
 $('refresh').onclick=()=>refresh().catch(e=>$('message').textContent=e.message)
 $('editor').onsubmit=async e=>{
@@ -264,7 +305,7 @@ function renderTools(){
         const reports=await request('simulate',{numbers:numbers.value.split(',').map(Number),policy:read()})
         results.replaceChildren()
         for(const rep of reports){
-          results.append(node('h2','#'+rep.Number+' · '+rep.Decision+' · '+rep.Score+'/100'),node('p',(rep.Factors||[]).join(' · ')))
+          results.append(node('h2','#'+rep.Number+' · '+rep.Decision+' · OPA '+rep.Gate+' · '+rep.Score+'/100'),node('p',(rep.Factors||[]).join(' · ')))
           for(const f of rep.Findings)results.append(node('p',f.Status+' · '+f.Name+' — '+f.Detail))
         }
       }catch(err){results.replaceChildren();throw err}

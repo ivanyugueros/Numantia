@@ -28,8 +28,12 @@
 <div class="row"><h2 id="title"></h2><button type="button" id="close" aria-label="Close">×</button></div>
 <label>Check name<input id="name" maxlength="80" required placeholder="Example: Restrict database changes"></label>
 <label>Stable ID<input id="identifier" required pattern="[a-z][a-z0-9\-]{0,47}" placeholder="database-changes"></label>
-<label>Check type<select id="kind"><option value="path">Protected path</option><option value="added">Added text</option><option value="lines">Change size</option><option value="ai">AI review</option><option value="plugin">External plugin</option></select></label>
+<label>Check type<select id="kind"><option value="path">Protected path</option><option value="added">Added text</option><option value="lines">Change size</option><option value="ai">AI review</option><option value="rego">OPA / Rego</option><option value="plugin">External plugin</option></select></label>
 <label>Rule<textarea rows="3" id="rule" maxlength="1000" required></textarea></label><p id="hint"></p>
+<div id="rego-tools" hidden>
+<button type="button" id="compile">Validate Rego</button>
+<output id="compile-result" aria-live="polite"></output>
+</div>
 <label><input type="checkbox" id="enabled"> Enabled</label>
 <details id="history"><summary>Revision history</summary><pre></pre></details>
 <p class="error" role="alert"></p><button class="primary" id="save">Save check</button>

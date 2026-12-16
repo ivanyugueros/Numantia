@@ -55,7 +55,7 @@ func TestPolicyAPI(t *testing.T) {
 }
 
 func TestReviewFlow(t *testing.T) {
-	for _, scenario := range []string{"pass", "manual", "ai flag", "rule flag", "large", "missing key", "uncertain", "invalid", "stale", "fork", "draft", "mode", "incomplete", "wrong SHA", "no deterministic", "code", "wrong base"} {
+	for _, scenario := range []string{"pass", "rego-deny", "rego-allow", "rego-bad", "rego-no-bypass", "manual", "ai flag", "rule flag", "large", "missing key", "uncertain", "invalid", "stale", "fork", "draft", "mode", "incomplete", "wrong SHA", "no deterministic", "code", "wrong base"} {
 		t.Run(scenario, func(t *testing.T) {
 			a := testApp(t)
 			a.Token = "github"
@@ -77,6 +77,21 @@ func TestReviewFlow(t *testing.T) {
 			expectCode := 200
 			expectEvent := "COMMENT"
 			switch scenario {
+			case "rego-allow", "rego-deny", "rego-bad", "rego-no-bypass":
+				source := "package keepitsafe.pullrequest\nallow := true"
+				expectCode = 422
+				switch scenario {
+				case "rego-allow":
+					expectEvent = "APPROVE"
+					expectCode = 200
+				case "rego-deny":
+					source += "\ndeny contains \"Hold README\" if {input.files[0].path == \"README.md\"}"
+				case "rego-bad":
+					source = "package keepitsafe.pullrequest\nallow := input.missing"
+				case "rego-no-bypass":
+					verdict = "flag"
+				}
+				a.state.History = append(a.state.History, Check{"v1", "rego-check", 1, "Custom policy", "rego", true, source})
 			case "pass":
 				expectEvent = "APPROVE"
 			case "stale":
@@ -139,6 +154,9 @@ func TestReviewFlow(t *testing.T) {
 						t.Fatal(err)
 					}
 					posted = review["event"]
+					if scenario == "rego-deny" && !strings.Contains(review["body"], "Hold README") {
+						t.Fatal(review)
+					}
 					if review["commit_id"] != sha || !strings.Contains(review["body"], "behavior") || !strings.HasSuffix(req.URL.Path, "/reviews") {
 						t.Fatal(review)
 					}
