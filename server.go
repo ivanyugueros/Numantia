@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -21,8 +21,10 @@ import (
 var web embed.FS
 
 type State struct {
-	History []Check
-	Reports []Report
+	Blocked  map[string]bool
+	Reserved map[string]bool
+	History  []Check
+	Reports  []Report
 }
 type App struct {
 	Runner
@@ -42,6 +44,23 @@ func (a *App) load() error {
 		return err
 	} else if err = json.Unmarshal(data, &a.state); err != nil {
 		return err
+	}
+	if a.state.Blocked == nil {
+		a.state.Blocked = map[string]bool{}
+	}
+	if a.state.Reserved == nil {
+		a.state.Reserved = map[string]bool{}
+	}
+	for _, rep := range a.state.Reports {
+		key := rep.key()
+		if rep.Decision == "Approved" {
+			a.state.Reserved[key] = true
+		}
+		for _, f := range rep.Findings {
+			if f.Status == "flag" {
+				a.state.Blocked[key] = true
+			}
+		}
 	}
 	revisions := map[string]int{}
 	for _, c := range a.state.History {
@@ -147,6 +166,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 502)
 			return
 		}
+		next = a.state
 		next.Reports = append([]Report{rep}, next.Reports...)
 		if len(next.Reports) > 100 {
 			next.Reports = next.Reports[:100]
@@ -189,19 +209,26 @@ func env(name, fallback string) string {
 	}
 	return fallback
 }
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 func serve() error {
 	a := &App{admin: os.Getenv("ADMIN_TOKEN"), trigger: os.Getenv("RUN_TOKEN"), file: env("STATE_FILE", "data/state.json")}
 	if len(a.admin) < 24 || len(a.trigger) < 24 || a.trigger == a.admin {
 		return errors.New("set distinct ADMIN_TOKEN and RUN_TOKEN of at least 24 characters each")
 	}
 	a.Repo = os.Getenv("REPOSITORY")
-	if !regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`).MatchString(a.Repo) {
+	if !repositoryName.MatchString(a.Repo) {
 		return errors.New("set REPOSITORY to owner/name")
+	}
+	if _, err := endpoint("GITHUB_API_URL", "https://api.github.com"); err != nil {
+		return err
+	}
+	if _, err := endpoint("OPENAI_BASE_URL", "https://api.openai.com/v1"); err != nil {
+		return err
 	}
 	a.Token = os.Getenv("GITHUB_TOKEN")
 	a.Key = os.Getenv("OPENAI_API_KEY")
 	a.Model = os.Getenv("OPENAI_MODEL")
-	a.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	a.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: noRedirect}
 	a.Branch = env("BASE_BRANCH", "main")
 	a.Approve = strings.ToLower(os.Getenv("AUTO_APPROVE")) == "true"
 	if err := a.load(); err != nil {
@@ -211,4 +238,36 @@ func serve() error {
 	fmt.Println("PR Runner listening on", addr)
 	server := http.Server{Addr: addr, Handler: a.handler(), ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}
 	return server.ListenAndServe()
+}
+
+// Keep these decisions outside the bounded dashboard history. Persist before
+// delivery so a timeout or process restart cannot permit a duplicate approval.
+func (a *App) recordDecision(rep *Report, approve bool) (bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := rep.key()
+	next := a.state
+	flag := false
+	for _, f := range rep.Findings {
+		if f.Status == "flag" {
+			flag = true
+		}
+	}
+	if next.Blocked[key] {
+		if !flag {
+			rep.Findings = append(rep.Findings, Finding{"prior-flag", "Earlier guardrail", "system", "flag", "A prior review flagged this commit. Submit a new commit or request human review.", 1})
+		}
+		return false, nil
+	}
+	if flag {
+		next.Blocked = maps.Clone(next.Blocked)
+		next.Blocked[key] = true
+		return false, a.save(next)
+	}
+	if !approve || next.Reserved[key] {
+		return false, nil
+	}
+	next.Reserved = maps.Clone(next.Reserved)
+	next.Reserved[key] = true
+	return true, a.save(next)
 }

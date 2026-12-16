@@ -4,7 +4,7 @@ const tips = {
   path:'Go regular expression matched against new and old file paths.',
   added:'Go regular expression matched against each added line.',
   lines:'Maximum additions plus deletions, from 1 to 999999.',
-  ai:'Describe when to flag a change. Enabling this sends file names and patches to OpenAI. A missing key fails the check.'
+  ai:'Describe when to flag a change. Enabling this sends file names and patches to the configured model endpoint. A missing key fails the check.'
 }
 let token, state, viewingRuns=false, revision
 function node(tag,text,cls=''){

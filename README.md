@@ -1,5 +1,7 @@
 # PR Runner
 
+[MIT licensed](LICENSE) · [Deployment guide](deploy/README.md) · [Check schema](schemas/check-v1.json)
+
 Run deterministic guardrails and optional AI checks against GitHub pull requests. Create policies in the web console, trigger reviews from CI, and see every enabled check in one commit-specific GitHub review.
 
 ```text
@@ -10,6 +12,17 @@ Browser  ── versioned policies ───────────────
 ```
 
 The service reads the PR from GitHub. It never checks out or executes submitted code. Keep builds, tests and arbitrary commands in isolated CI jobs. Each installation manages one GitHub repository.
+
+## Choose your environment
+
+| Target | Getting started |
+| --- | --- |
+| Laptop or Docker host | [Docker Compose](#start-the-web-console) |
+| Native executable or Linux VM | [Go binary and systemd](deploy/README.md#native-binary-or-vm) |
+| Private registry, ECS or Nomad | [AMD64 and ARM64 images](deploy/README.md#container-platform) |
+| Kubernetes | [Deployment, persistent storage and internal service](deploy/kubernetes.yaml) |
+
+Use your own infrastructure, GitHub.com or GitHub Enterprise Server, and optionally a compatible Responses API endpoint. [Configure your environment](deploy/README.md#configure-once). CI triggers reviews over HTTPS independently of where you host the service.
 
 ## Start the web console
 
@@ -75,13 +88,15 @@ Every check conforms to [JSON Schema v1](schemas/check-v1.json), also available 
 | added | A Go regular expression matches an added line without its diff prefix |
 | ai | An OpenAI model evaluates the written policy and returns a flag with evidence |
 
-To use AI, set `OPENAI_API_KEY`, optionally set `OPENAI_MODEL`, recreate the container and enable an AI check in the console. Enabled AI checks send file paths and patches, including removed text, to OpenAI. Review usage costs and data permissions first. Findings appear on the PR and may contain sensitive details. Model text is untrusted. Missing credentials, uncertain results, malformed responses and inputs beyond 60,000 serialized bytes fail the check. The runner requires at least one enabled deterministic check.
+To use AI, set `OPENAI_API_KEY`, optionally set `OPENAI_MODEL`, recreate the container and enable an AI check in the console. Enabled AI checks send file paths and patches, including removed text, to the configured model endpoint (OpenAI by default). Review usage costs and data permissions first. Findings appear on the PR and may contain sensitive details. Model text is untrusted. Missing credentials, uncertain results, malformed responses and inputs beyond 60,000 serialized bytes fail the check. The runner requires at least one enabled deterministic check.
 
 **Automatic approval defaults to off.** Set `AUTO_APPROVE=true` only after testing your policies. The runner submits an APPROVE review only when every enabled check passes and all these conditions hold.
 
 - The PR is open, ready for review, from the same repository and targets `BASE_BRANCH` (default main).
 - At most 30 added plus deleted lines affect up to three existing regular, non-executable Markdown files named README.md at the root or under docs/ with simple path names.
 - The GitHub file list and raw diff agree, and the head and base are unchanged at the final read.
+
+A flag blocks future automatic approval for the same PR and head SHA, even if a model later changes its verdict. A later pass still returns HTTP 422 for a previously flagged head. New commits are evaluated independently. Approval attempts are recorded before delivery so retries cannot issue duplicate approvals. Check GitHub manually after a delivery timeout. On upgrade, the ledger imports decisions from available review history. Older decisions outside that history cannot be recovered.
 
 Other changes receive a COMMENT review. Binary, truncated or missing patches and PRs over 100 files fail closed. Reviews reference the evaluated commit. GitHub can receive another push between the final read and review submission. Enable dismissal of stale approvals and require independent CI checks in branch protection. This service does not merge PRs, inspect unrelated CI jobs, revoke earlier approvals or replace human review for sensitive repositories.
 

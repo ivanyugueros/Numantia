@@ -27,3 +27,37 @@ jobs:
       - run: go vet ./...
       - run: go test -count=1 ./...
       - run: go run . eval < evals/cases.json
+
+  binaries:
+    needs: deterministic
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [linux, darwin, windows]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Build standalone archive
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          binary=pr-runner
+          if [ "$GOOS" = windows ]; then binary=pr-runner.exe; fi
+          go build -trimpath -o "$binary" .
+          sha256sum "$binary" > SHA256SUMS
+          tar -czf "pr-runner-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md deploy .env.example integrations
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr-runner-${{ matrix.os }}-${{ matrix.arch }}
+          path: '*.tar.gz'
+          if-no-files-found: error

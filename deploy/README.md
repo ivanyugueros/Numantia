@@ -1,0 +1,78 @@
+# Deploy on your infrastructure
+
+The same Go executable serves the web console and processes reviews. Use one process and one persistent, writable directory per repository. Every option below uses the same REST API and environment variables. No hosted PR Runner account is involved.
+
+## Configure once
+
+From the repository root, run `go run . init owner/project` to create a private `.env` with independent random admin and CI credentials. It refuses to overwrite an existing file. With Docker alone, use the [Compose instructions](../README.md#start-the-web-console). See [.env.example](../.env.example) for settings. Keep secrets in a local secret manager and outside version control.
+
+| Variable | Purpose |
+| --- | --- |
+| REPOSITORY | Exact GitHub owner/name |
+| ADMIN_TOKEN, RUN_TOKEN | Separate random values of at least 24 characters. Only the run token belongs in CI. |
+| GITHUB_TOKEN | Dedicated GitHub bot with PR read/write and contents read on the target repository |
+| GITHUB_API_URL | GitHub REST API root. Defaults to https://api.github.com. For Enterprise Server use https://github.example.org/api/v3 |
+| OPENAI_BASE_URL | Responses API root, including the version prefix. Defaults to https://api.openai.com/v1. The runner appends /responses. |
+| OPENAI_API_KEY, OPENAI_MODEL | Optional bearer token and model name for AI checks. The default model is gpt-4.1-mini. |
+| LISTEN | Native default 127.0.0.1:3000. Container default :3000. |
+| STATE_FILE | Native default data/state.json. Container default /data/state.json. Mount the directory so atomic renames work. |
+| BASE_BRANCH, AUTO_APPROVE | Default main and false. Read the approval limits before enabling. |
+
+Only use trusted HTTPS endpoints. They receive the corresponding credentials and code. For internal PKI, mount a combined CA bundle read-only and set SSL_CERT_FILE to its path. Keep GitHub and model egress restricted. A model server must support the OpenAI Responses request and response format with bearer authentication. Chat Completions alone is insufficient.
+
+## Native binary or VM
+
+For a prebuilt executable, open a successful **PR runner** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./pr-runner init owner/project` to generate .env before configuring your service.
+
+Alternatively, build on the target with Go 1.23+ or cross-compile from another machine.
+
+```sh
+CGO_ENABLED=0 go build -trimpath -o pr-runner .
+# Example cross-build
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o pr-runner-arm64 .
+```
+
+Export settings using your service manager, then run `./pr-runner serve`. The binary reads environment variables. Compose and the systemd example load the configuration file for you. On Windows use `pr-runner.exe serve` and restrict the configuration file with Windows ACLs.
+
+For Linux with systemd, install the matching binary and a populated configuration.
+
+```sh
+sudo install -m 0755 pr-runner /usr/local/bin/pr-runner
+sudo install -m 0600 .env /etc/pr-runner.env
+sudo install -m 0644 deploy/pr-runner.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now pr-runner
+curl -fsS http://127.0.0.1:3000/healthz
+```
+
+The service uses a dynamic account and /var/lib/pr-runner for state.
+
+## Container platform
+
+Build a Linux image for your platform and push to your own registry. Use an immutable release tag or image digest. With a multi-platform Buildx builder, run the following from the repository root after setting IMAGE to your registry path and tag.
+
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 -t "${IMAGE:?set IMAGE}" --push .
+```
+
+Alternatively use `docker build -t "$IMAGE" .` and `docker push "$IMAGE"` for the local architecture. On ECS, Nomad or another scheduler, run a single instance, mount /data writable by UID 65532, supply the settings above, and route traffic to port 3000. Use a stop-before-start deployment strategy. Ephemeral storage loses policies and approval history. Avoid scale-to-zero environments without durable storage or sufficient request timeouts.
+
+## Kubernetes, including EKS, GKE, AKS and on-premises
+
+Use the desired kubectl context and namespace. The manifest expects a default StorageClass and a registry accessible to your nodes. Configure an image pull secret if needed. Create the secret from a simple unquoted KEY=value file with no shell substitutions. Avoid putting tokens in the manifest.
+
+```sh
+kubectl create secret generic pr-runner-env --from-env-file=.env
+sed "s|registry.example.com/pr-runner:local|${IMAGE:?set IMAGE}|g" deploy/kubernetes.yaml | kubectl apply -f -
+kubectl rollout status deployment/pr-runner
+kubectl port-forward service/pr-runner 3000:3000
+```
+
+Open http://127.0.0.1:3000. The ClusterIP service has no public ingress. After rotating secrets restart the deployment. Keep the claim when upgrading. Back up the entire state directory before moving an instance and stop the old writer first.
+
+## Network and go-live checks
+
+- Terminate HTTPS at your proxy or ingress. Keep the console private. Allow CI to reach only POST /api/v1/run with its bearer header. A private endpoint requires CI workers with network access.
+- Verify /healthz, sign in, create a check and restart the service. Confirm the revision persists. Health probes verify the process only.
+- Start with automatic approval off. Verify a passing and a failing PR in a test repository before enabling real reviews. Use GitHub branch rules for independent build checks and stale approvals.
+- Do not share one state file between repositories or replicas. The decision ledger grows with flagged commits and attempted approvals. Monitor disk usage and preserve the ledger during migrations.

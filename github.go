@@ -48,7 +48,11 @@ func (r Runner) github(path string, payload, out any) error {
 		}
 		body = bytes.NewReader(data)
 	}
-	req, err := http.NewRequest(method, "https://api.github.com/repos/"+r.Repo+"/pulls/"+path, body)
+	base, err := endpoint("GITHUB_API_URL", "https://api.github.com")
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequest(method, base+"/repos/"+r.Repo+"/pulls/"+path, body)
 	if err != nil {
 		return err
 	}
@@ -146,7 +150,9 @@ func (rep Report) comment() string {
 	return b.String()
 }
 
-func (r Runner) runPR(n int, expected string, checks []Check) (Report, error) {
+func (rep Report) key() string { return fmt.Sprintf("%d/%s", rep.Number, rep.SHA) }
+
+func (r *App) runPR(n int, expected string, checks []Check) (Report, error) {
 	path := fmt.Sprint(n)
 	var p Pull
 	rep := Report{Number: n, Time: time.Now().UTC().Format(time.RFC3339), Risk: "manual", Decision: "Review required"}
@@ -182,14 +188,10 @@ func (r Runner) runPR(n int, expected string, checks []Check) (Report, error) {
 		rep.Findings = append(rep.Findings, Finding{"policy", "Policy", "system", "error", "Enable a deterministic check", 1})
 	}
 	event := "COMMENT"
-	if rep.passed() && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
+	if rep.passed() && !r.state.Blocked[rep.key()] && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
 		var diff string
 		if r.github(path, nil, &diff) == nil && lowRisk(p, r.Repo, r.Branch, files, diff) {
 			rep.Risk = "low"
-			if r.Approve {
-				event = "APPROVE"
-				rep.Decision = "Approved"
-			}
 		}
 	}
 	var current Pull
@@ -198,6 +200,14 @@ func (r Runner) runPR(n int, expected string, checks []Check) (Report, error) {
 	}
 	if current != p {
 		return rep, errors.New("PR changed during review, retry with current head")
+	}
+	approved, err := r.recordDecision(&rep, r.Approve && rep.Risk == "low")
+	if err != nil {
+		return rep, errors.New("unable to persist review decision")
+	}
+	if approved {
+		event = "APPROVE"
+		rep.Decision = "Approved"
 	}
 	payload := map[string]string{"event": event, "commit_id": rep.SHA, "body": rep.comment()}
 	if err := r.github(path+"/reviews", payload, nil); err != nil {

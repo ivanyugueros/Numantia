@@ -1,0 +1,22 @@
+[Unit]
+Description=PR Runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+StateDirectory=pr-runner
+StateDirectoryMode=0700
+Environment=STATE_FILE=/var/lib/pr-runner/state.json
+EnvironmentFile=/etc/pr-runner.env
+ExecStart=/usr/local/bin/pr-runner serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

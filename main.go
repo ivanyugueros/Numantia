@@ -88,7 +88,11 @@ func modelCall(client *http.Client, key, model string, diff []byte, instructions
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequest("POST", "https://api.openai.com/v1/responses", bytes.NewReader(data))
+	base, err := endpoint("OPENAI_BASE_URL", "https://api.openai.com/v1")
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequest("POST", base+"/responses", bytes.NewReader(data))
 	if err != nil {
 		return "", err
 	}
@@ -122,6 +126,9 @@ func modelCall(client *http.Client, key, model string, diff []byte, instructions
 }
 
 func run() error {
+	if len(os.Args) == 3 && os.Args[1] == "init" {
+		return initConfig(os.Args[2])
+	}
 	if len(os.Args) == 2 {
 		switch os.Args[1] {
 		case "serve":
@@ -129,7 +136,7 @@ func run() error {
 		case "eval":
 			return evaluate(os.Stdin)
 		case "review":
-			result, err := review(&http.Client{Timeout: 60 * time.Second}, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENAI_MODEL"), os.Stdin)
+			result, err := review(&http.Client{Timeout: 60 * time.Second, CheckRedirect: noRedirect}, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENAI_MODEL"), os.Stdin)
 			if err != nil {
 				return err
 			}
@@ -137,7 +144,7 @@ func run() error {
 			return nil
 		}
 	}
-	return errors.New("usage: pr-runner serve | pr-runner eval < cases.json | pr-runner review < changes.diff")
+	return errors.New("usage: pr-runner init owner/repository | pr-runner serve | pr-runner eval < cases.json | pr-runner review < changes.diff")
 }
 
 func main() {
