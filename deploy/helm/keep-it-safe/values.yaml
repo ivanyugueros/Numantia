@@ -1,0 +1,5 @@
+image: ghcr.io/ivanyugueros/keep-it-safe:v0.3.0
+existingSecret: keep-it-safe-env
+storage: 1Gi
+storageClass: ""
+privateKeySecret: ""

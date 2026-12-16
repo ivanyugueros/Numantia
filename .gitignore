@@ -6,3 +6,8 @@ data/
 /keep-it-safe
 *.pem
 *.key
+*.github-app
+*.setup
+*.events/
+.terraform/
+*.tfstate*

@@ -1,5 +1,6 @@
 # Use a GitHub App for reviews
 
+For webhook delivery and GitHub Checks, use [native registration](native.md) or follow its existing installation instructions. The steps below describe a CI-triggered App.
 1. Register a [GitHub App](https://github.com/settings/apps/new) under the account or organization that owns the repositories. Use your project homepage, disable webhooks and leave OAuth callbacks blank. CI triggers reviews.
 2. Grant repository **Contents** read and **Pull requests** read and write. GitHub adds Metadata read. Keep installation restricted to the owner. Generate and download a private key.
 3. Put the key outside the source tree. With the [image Compose file](compose.image.yaml) saved as `compose.yaml`, add this adjacent `compose.override.yaml`. Ensure container UID 65532 can read the key and restrict access on the host.

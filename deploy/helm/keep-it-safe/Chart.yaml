@@ -1,0 +1,6 @@
+apiVersion: v2
+name: keep-it-safe
+description: Self-hosted GitHub PR reviews with OPA and optional AI
+version: 0.3.0
+appVersion: "v0.3.0"
+type: application

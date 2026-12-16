@@ -34,6 +34,7 @@ type State struct {
 	Reports        []Report
 }
 type App struct {
+	inbox      *inbox
 	git        *gitStore
 	names      []string
 	org        []Check
@@ -140,7 +141,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mu.RLock()
 		defer a.mu.RUnlock()
-		send(w, map[string]any{"git": a.git, "repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
+		send(w, map[string]any{"webhook": a.inbox != nil, "checkRuns": a.checkRuns, "git": a.git, "repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/policy" {
@@ -234,28 +235,13 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Provide a PR number and 40-character head SHA", 400)
 			return
 		}
-		if a.git != nil {
-			if _, err := a.syncGit(); err != nil || a.state.PolicyBlob == "" {
-				http.Error(w, "Git policy unavailable. Check synchronization in the dashboard.", 503)
-				return
-			}
-			next = a.state
-		}
-		rep, err := a.reviewPR(input.Number, input.SHA, a.effective(next.History), a.risk(), false)
+		rep, err := a.runReview(input.Number, input.SHA)
 		if err != nil {
-			http.Error(w, err.Error(), 502)
-			return
-		}
-		next = a.state
-		next.log("runner", "review", rep.key()+" "+rep.Decision+" "+rep.PolicyHash)
-		next.Reports = append([]Report{rep}, next.Reports...)
-		if len(next.Reports) > 100 {
-			next.Reports = next.Reports[:100]
-		}
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if a.save(next) != nil {
-			http.Error(w, "Review posted but history save failed", 500)
+			code := 502
+			if errors.Is(err, errNoPolicy) {
+				code = 503
+			}
+			http.Error(w, err.Error(), code)
 			return
 		}
 		if !rep.passed() {
@@ -284,7 +270,7 @@ func (a *App) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://github.com")
 		mux.ServeHTTP(w, r)
 	})
 }

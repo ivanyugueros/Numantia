@@ -111,3 +111,4 @@ dialog.rego-editor{width:min(720px,94%);max-height:94vh}
 .icon.rego{background:#e2eefc;color:#2156a2}
 #wizard{width:min(540px,96%);margin:7vh auto;padding:32px;overflow-wrap:anywhere}#wizard input{width:100%}#wizard label{display:block;margin:16px 0}#wizard a,#status a{display:inline-block;margin:12px 0}
 #status{overflow-wrap:anywhere}#message:has(a){color:inherit}
+#templates{margin-top:20px}#templates button{margin:4px 4px 4px 0}#ciInstructions summary{cursor:pointer}

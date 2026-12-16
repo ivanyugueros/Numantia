@@ -37,6 +37,7 @@ type Report struct {
 	Findings                           []Finding
 }
 type Runner struct {
+	checkRuns bool
 	Engine
 	Repo, Token, Branch string
 	appAuth             *appCredential
@@ -45,9 +46,14 @@ type Runner struct {
 
 func (r Runner) github(path string, payload, out any) error {
 	method := "GET"
-	var body io.Reader
 	if payload != nil {
 		method = "POST"
+	}
+	return r.repoAPI(method, "pulls/"+path, payload, out)
+}
+func (r Runner) repoAPI(method, path string, payload, out any) error {
+	var body io.Reader
+	if payload != nil {
 		data, err := json.Marshal(payload)
 		if err != nil {
 			return err
@@ -58,7 +64,7 @@ func (r Runner) github(path string, payload, out any) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(method, base+"/repos/"+r.Repo+"/pulls/"+path, body)
+	req, err := http.NewRequest(method, base+"/repos/"+r.Repo+"/"+path, body)
 	if err != nil {
 		return err
 	}
@@ -162,10 +168,10 @@ func (rep Report) comment() string {
 
 func (rep Report) key() string { return fmt.Sprintf("%d/%s", rep.Number, rep.SHA) }
 
-func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, simulate bool) (Report, error) {
+func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, simulate bool) (rep Report, reviewErr error) {
 	path := fmt.Sprint(n)
 	var p Pull
-	rep := Report{Number: n, Time: time.Now().UTC().Format(time.RFC3339), Risk: "manual", Decision: "Review required"}
+	rep = Report{Number: n, Time: time.Now().UTC().Format(time.RFC3339), Risk: "manual", Decision: "Review required"}
 	rep.ID = digest([]any{n, time.Now().UnixNano(), r.Repo})
 	rep.PolicyHash = digest([]any{checks, risk, gateSource})
 	rep.Model = r.Model
@@ -184,6 +190,20 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	rep.SHA = p.Head.SHA
 	rep.BaseSHA = p.Base.SHA
 	var files []File
+	if r.checkRuns && !simulate {
+		var run struct{ ID int64 }
+		if err := r.repoAPI("POST", "check-runs", map[string]string{"name": "Keep It Safe", "head_sha": rep.SHA, "status": "in_progress"}, &run); err != nil {
+			return rep, err
+		}
+		if run.ID <= 0 {
+			return rep, errors.New("missing check run ID")
+		}
+		defer func() {
+			if err := r.finishCheck(run.ID, rep, checks, files, reviewErr != nil); err != nil {
+				reviewErr = errors.Join(reviewErr, fmt.Errorf("complete check run: %w", err))
+			}
+		}()
+	}
 	err := r.github(path+"/files?per_page=100", nil, &files)
 	ok := err == nil && complete(p, files)
 	deterministic := false

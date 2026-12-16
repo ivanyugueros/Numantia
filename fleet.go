@@ -163,6 +163,10 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 			}
 			tokens[a.syncToken] = true
 		}
+		if err := a.configureInbox(); err != nil {
+			return nil, err
+		}
+		a.checkRuns = strings.EqualFold(os.Getenv("GITHUB_CHECKS"), "true") || (a.appAuth != nil && a.appAuth.hook != "")
 		a.Key = os.Getenv("OPENAI_API_KEY")
 		a.Model = os.Getenv("OPENAI_MODEL")
 		a.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: noRedirect}
@@ -234,6 +238,10 @@ func (f *Fleet) handler() http.Handler {
 		handlers[i] = a.handler()
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/github/webhook" {
+			f.webhook(w, r)
+			return
+		}
 		if r.Method == "GET" && r.URL.Path == "/api/v1/compliance" && authorized(r, f.apps[0].admin) {
 			w.Header().Set("Cache-Control", "no-store")
 			f.compliance(w)

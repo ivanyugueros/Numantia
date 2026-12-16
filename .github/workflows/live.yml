@@ -1,0 +1,31 @@
+name: Read-only GitHub integration
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        required: true
+        type: string
+        description: Dedicated fixture repository (owner/name)
+      number:
+        required: true
+        type: string
+        description: Fixture pull request number
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Simulate pull request using GET requests only
+        env:
+          KIS_TEST_REPO: ${{ inputs.repository }}
+          KIS_TEST_PR: ${{ inputs.number }}
+          KIS_TEST_READ_TOKEN: ${{ secrets.KIS_TEST_READ_TOKEN }}
+        run: go test -count=1 -run '^TestLiveSimulation$' -v .

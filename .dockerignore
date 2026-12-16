@@ -9,3 +9,8 @@ keep-it-safe
 **/*.pem
 **/*.key
 images
+**/*.github-app
+**/*.setup
+**/*.events
+**/.terraform
+**/*.tfstate*

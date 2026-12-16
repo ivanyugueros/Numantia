@@ -53,6 +53,13 @@ func newService() (http.Handler, error) {
 	if app != nil {
 		install = app.installURL
 	}
+	var flow *manifestFlow
+	if app == nil && install == "" {
+		flow, err = newManifestFlow()
+		if err != nil {
+			return nil, err
+		}
+	}
 	static := (&App{}).handler()
 	var mu sync.Mutex
 	var live http.Handler
@@ -62,6 +69,19 @@ func newService() (http.Handler, error) {
 			h := live
 			mu.Unlock()
 			h.ServeHTTP(w, r)
+			return
+		}
+		if flow != nil && install == "" && r.Method == "GET" && r.URL.Path == "/github/app/callback" {
+			defer mu.Unlock()
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			cred, err := flow.finish(r)
+			if err != nil {
+				http.Error(w, "Registration failed or expired. Restart registration from the console.", 400)
+				return
+			}
+			install = cred.installURL
+			http.Redirect(w, r, install, http.StatusSeeOther)
 			return
 		}
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -75,8 +95,12 @@ func newService() (http.Handler, error) {
 			http.Error(w, "Unauthorized", 401)
 			return
 		}
+		if flow != nil && install == "" && r.Method == "POST" && r.URL.Path == "/api/v1/setup/manifest" {
+			flow.begin(w, r)
+			return
+		}
 		if r.Method == "GET" && r.URL.Path == "/api/v1/state" {
-			send(w, map[string]any{"setup": true, "installURL": install, "github": os.Getenv("GITHUB_TOKEN") != ""})
+			send(w, map[string]any{"setup": true, "registration": flow != nil && install == "", "installURL": install, "github": os.Getenv("GITHUB_TOKEN") != ""})
 			return
 		}
 		if r.Method != "POST" || r.URL.Path != "/api/v1/setup" {
@@ -96,12 +120,12 @@ func newService() (http.Handler, error) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		if err = saveSetup(file, cfg); err != nil {
+		if err = savePrivate(file, cfg); err != nil {
 			http.Error(w, "Could not save setup to the data volume", 500)
 			return
 		}
 		live = f.start()
-		send(w, map[string]string{"runToken": cfg.RunToken, "workflow": workflow})
+		send(w, map[string]any{"runToken": cfg.RunToken, "workflow": workflow, "installURL": install, "webhook": f.apps[0].inbox != nil})
 	}), nil
 }
 
@@ -114,6 +138,9 @@ func startFleet(cfg *firstRun) (http.Handler, error) {
 }
 func (f *Fleet) start() http.Handler {
 	for _, a := range f.apps {
+		if a.inbox != nil {
+			go a.consume()
+		}
 		if a.git != nil {
 			go a.refreshGit()
 		}
@@ -121,7 +148,7 @@ func (f *Fleet) start() http.Handler {
 	return f.handler()
 }
 
-func saveSetup(file string, cfg firstRun) error {
+func savePrivate(file string, cfg any) error {
 	dir := filepath.Dir(file)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err

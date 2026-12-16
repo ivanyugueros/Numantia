@@ -76,3 +76,31 @@ Open http://127.0.0.1:3000. The ClusterIP service has no public ingress. After r
 - Verify /healthz, sign in, create a check and restart the service. Confirm the revision persists. Health probes verify the process only.
 - Start with automatic approval off. Verify a passing and a failing PR in a test repository before enabling real reviews. Use GitHub branch rules for independent build checks and stale approvals.
 - Do not share one state file between repositories or replicas. The decision ledger grows with flagged commits and attempted approvals. Monitor disk usage and preserve the ledger during migrations.
+
+## Helm and Terraform
+
+Use an existing Kubernetes cluster with a default storage class or set `storageClass`. Create a namespace and provision a Secret named `keep-it-safe-env` there using your secret manager. Supply ADMIN_TOKEN and, for [native registration](native.md), PUBLIC_URL. Set REPOSITORY and RUN_TOKEN instead for preconfigured installations. Keep credentials out of Terraform state and Helm values.
+
+```sh
+helm upgrade --install keep-it-safe ./deploy/helm/keep-it-safe \
+  --namespace review --set existingSecret=keep-it-safe-env --wait
+kubectl -n review port-forward service/keep-it-safe 3000:3000
+```
+
+The chart creates a private ClusterIP service, a single non-root runner with a read-only root filesystem and a persistent volume claim retained on uninstall. Configure TLS and routing separately. To use a manual GitHub App key, set privateKeySecret to a Secret containing github.pem and set GITHUB_APP_PRIVATE_KEY_FILE=/run/secrets/github.pem in the environment Secret.
+
+Alternatively use the [Terraform module](terraform/keep-it-safe/main.tf) from the repository root with the Helm provider configured for your cluster. The module installs the same chart. Use a single deployment manager per release.
+
+```hcl
+provider "helm" {
+  kubernetes {
+    config_path = "~/.kube/config"
+  }
+}
+
+module "reviews" {
+  source          = "./deploy/terraform/keep-it-safe"
+  namespace       = "review"
+  existing_secret = "keep-it-safe-env"
+}
+```

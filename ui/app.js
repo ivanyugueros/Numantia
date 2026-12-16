@@ -61,6 +61,26 @@ async function refresh(){
     $('login').hidden=true
     $('logout').hidden=$('wizard').hidden=false
     $('provider').textContent=data.installURL?'Install the configured GitHub App in the next step.':data.github?'GitHub token set.':'Reviews need a server-side GitHub App or GITHUB_TOKEN. You can configure these later.'
+    $('registration').hidden=!data.registration
+    $('register').onclick=async()=>{
+      try{
+        const result=await request('setup/manifest?org='+encodeURIComponent($('orgName').value.trim()),{})
+        const form=document.createElement('form')
+        form.method='post'
+        form.action=result.target
+        form.target='_blank'
+        form.rel='noopener noreferrer'
+        const field=document.createElement('input')
+        field.type='hidden'
+        field.name='manifest'
+        field.value=JSON.stringify(result.manifest)
+        form.append(field)
+        document.body.append(form)
+        form.submit()
+        form.remove()
+        $('registrationNote').textContent='Complete registration in the GitHub tab, install the App, then save this repository.'
+      }catch(err){$('registrationNote').textContent=err.message}
+    }
     $('onboard').onsubmit=async e=>{
       e.preventDefault()
       const submit=e.target.querySelector('button')
@@ -71,7 +91,8 @@ async function refresh(){
         $('download').href=URL.createObjectURL(new Blob([result.workflow],{type:'text/yaml'}))
         $('onboard').hidden=true
         $('connect').hidden=false
-        if(data.installURL)appControls($('appLink'),data.installURL)
+        $('ciInstructions').open=$('nativeNote').hidden=!result.webhook
+        if(result.installURL)appControls($('appLink'),result.installURL)
       }catch(err){e.target.querySelector('.error').textContent=err.message;submit.disabled=false}
     }
     return
@@ -86,6 +107,8 @@ async function refresh(){
   $('repo').value=selected
   $('approval').textContent=state.approval?'Low risk only':'Manual approval'
   $('status').replaceChildren(node('p',state.installURL?'GitHub App configured':state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
+  if(state.webhook)$('status').append(node('p','Signed webhooks enabled','ready'))
+  if(state.checkRuns)$('status').append(node('p','GitHub Checks enabled','ready'))
   if(state.git){
     const g=state.git
     $('status').append(node('hr',''),node('small',g.Mode==='central'?'CENTRAL GITOPS':'GITOPS'),
@@ -380,4 +403,22 @@ function showProposal(url){
   link.target='_blank'
   link.rel='noopener noreferrer'
   $('message').replaceChildren('Policy pending review. ',link)
+}
+
+const templates=[
+  ['Security','security-files','path',String.raw`(^|/)(auth|permissions|secrets)/|\.(pem|key)$`],
+  ['Infrastructure','infra-changes','path',String.raw`(^|/)(infra|terraform|k8s|helm)/|\.tf$`],
+  ['Engineering','change-budget','lines','200'],
+  ['AI review','ai-regression','ai','Flag a concrete behavioral regression in the changed lines. Explain the affected input and expected behavior.']
+]
+for(const [title,id,kind,rule] of templates){
+  $('templates').append(action(title,()=>{
+    edit()
+    $('name').value=title
+    $('identifier').value=id
+    $('kind').value=kind
+    $('kind').onchange()
+    $('rule').value=rule
+    $('enabled').checked=kind!=='ai'
+  }))
 }

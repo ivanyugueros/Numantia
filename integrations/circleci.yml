@@ -1,22 +1,29 @@
 version: 2.1
-jobs:
-  review:
-    docker:
-      - image: cimg/base:stable
-    steps:
-      - run:
-          name: Review pull request
-          command: |
-            : "${RUNNER_URL:?}" "${RUN_TOKEN:?}"
-            CIRCLE_PULL_REQUEST=${CIRCLE_PULL_REQUEST:-}
-            number=${PR_NUMBER:-${CIRCLE_PR_NUMBER:-${CIRCLE_PULL_REQUEST##*/}}}
-            : "${number:?Missing PR number}" "${CIRCLE_SHA1:?}"
-            curl --proto '=https' --max-time 600 --silent --show-error --fail-with-body \
-              -H "Authorization: Bearer $RUN_TOKEN" -H 'Content-Type: application/json' \
-              --data "$(jq -nc --argjson number "$number" --arg sha "$CIRCLE_SHA1" '{number:$number,sha:$sha}')" \
-              "${RUNNER_URL%/}/api/v1/run"
+orbs:
+  keep-it-safe:
+    description: Trigger a Keep It Safe review using a restricted context
+    jobs:
+      review:
+        docker:
+          - image: cimg/base:stable
+        steps:
+          - run:
+              name: Request PR review
+              command: |
+                #!/bin/sh
+                set -eu
+                : "${RUNNER_URL:?Set RUNNER_URL}" "${RUN_TOKEN:?Set RUN_TOKEN}"
+                CIRCLE_PULL_REQUEST=${CIRCLE_PULL_REQUEST:-}
+                number=${PR_NUMBER:-${CIRCLE_PR_NUMBER:-${CIRCLE_PULL_REQUEST##*/}}}
+                sha=${PR_SHA:-${CIRCLE_SHA1:-}}
+                case "$number" in ''|*[!0-9]*) echo 'Missing or invalid PR number' >&2; exit 2;; esac
+                case "$sha" in ''|*[!0-9a-f]*) echo 'Missing or invalid PR SHA' >&2; exit 2;; esac
+                [ "${#sha}" = 40 ] || exit 2
+                curl --proto '=https' --max-time 600 --silent --show-error --fail-with-body \
+                  -H "Authorization: Bearer $RUN_TOKEN" -H 'Content-Type: application/json' \
+                  --data "{\"number\":$number,\"sha\":\"$sha\"}" "${RUNNER_URL%/}/api/v1/run"
 workflows:
   guardrails:
     jobs:
-      - review:
+      - keep-it-safe/review:
           context: keep-it-safe

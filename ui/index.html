@@ -23,17 +23,23 @@
 <label>GitHub repository<input id="project" placeholder="owner/repository" required></label>
 <label>Base branch<input id="base" value="main" required maxlength="255"></label>
 <p id="provider"></p>
+<div id="registration" hidden>
+<label>GitHub organization (leave blank for personal use)<input id="orgName" maxlength="39"></label>
+<button type="button" id="register">Register GitHub App ↗</button>
+<p id="registrationNote">Finish registration and installation on GitHub, then return here before saving.</p>
+</div>
 <button class="primary">Save repository</button><p class="error" role="alert"></p>
 </form>
 <div hidden id="connect">
 <small>STEP 2 OF 2 · CONTINUOUS INTEGRATION</small>
 <h1>Set up reviews</h1>
 <div id="appLink"></div>
+<p id="nativeNote" hidden>Signed webhooks are enabled. Verify access, then open a PR. Keep the CI token below only if you plan to use CI instead.</p><details id="ciInstructions" open><summary>CI setup</summary>
 <p>Add this one-time value as the Actions secret <b>RUN_TOKEN</b>. Store it securely before continuing.</p>
 <label>CI token<input readonly type="password" id="ciSecret"></label>
 <button id="reveal">Show token</button>
 <p>Set the Actions variable <b>RUNNER_URL</b> to the HTTPS address reachable from CI. Save the workflow as <code>.github/workflows/keep-it-safe.yml</code> on your default branch.</p>
-<a id="download" download="keep-it-safe.yml">Download GitHub workflow</a>
+<a id="download" download="keep-it-safe.yml">Download GitHub workflow</a></details>
 <hr><button class="primary" id="finish">Open dashboard</button>
 </div></section>
 <section hidden id="workspace">
@@ -41,7 +47,8 @@
 <div class="row"><div><h1 id="heading"></h1><p id="subtitle"></p></div><button class="primary" id="new">New check</button></div>
 <section id="tools" hidden class="panel"></section>
 <div class="grid" id="grid"><section><div id="filters"><input type="search" placeholder="Search checks" aria-label="Search checks" id="search"><select id="type" aria-label="Filter by type"><option value="">All types</option><option value="ai">AI</option><option value="other">Deterministic</option><option value="plugin">Plugins</option></select></div><div class="panel" id="list"></div></section>
-<aside><div class="panel"><small id="approval-title">APPROVAL POLICY</small><h2 id="approval"></h2><p>Automatic approval requires all enabled checks to pass on a small edit to existing Markdown documentation.</p><hr><div id="status"></div></div><button id="refresh">Refresh data</button></aside></div>
+<aside><div class="panel"><small id="approval-title">APPROVAL POLICY</small><h2 id="approval"></h2><p>Automatic approval requires all enabled checks to pass on a small edit to existing Markdown documentation.</p><hr><div id="status"></div></div><button id="refresh">Refresh data</button>
+<div class="panel" id="templates"><small>POLICY TEMPLATES</small><p>Choose a starting rule and customize it before saving.</p></div></aside></div>
 <p class="error" id="message" role="alert"></p>
 </section>
 </main>

@@ -58,8 +58,10 @@ jobs:
             docker save "keep-it-safe:$IMAGE_TAG-$arch" | gzip -1 > "images/keep-it-safe-linux-$arch.tar.gz"
           done
           echo '[{"name":"smoke","output":"ok","exact":"ok"}]' | docker run --rm -i --network none "keep-it-safe:$IMAGE_TAG-amd64" eval
-          sed "s|keep-it-safe:v0.2.0|keep-it-safe:$IMAGE_TAG|" deploy/compose.image.yaml > images/compose.yaml
-          (cd images && sha256sum *.tar.gz compose.yaml > SHA256SUMS)
+          sed "s|keep-it-safe:v0.3.0|keep-it-safe:$IMAGE_TAG|" deploy/compose.image.yaml > images/compose.yaml
+          tar -czf images/keep-it-safe-0.3.0.tgz -C deploy/helm keep-it-safe
+          cp integrations/orb.yml images/
+          (cd images && sha256sum *.tar.gz *.tgz compose.yaml orb.yml > SHA256SUMS)
       - if: github.ref_type == 'tag'
         id: upload
         uses: actions/upload-artifact@v4
@@ -99,4 +101,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Keep It Safe $GITHUB_REF_NAME" \
             --notes "Download the Linux amd64 or arm64 Docker archive and verify SHA256SUMS. See the repository README for docker load and the setup wizard." \
-            SHA256SUMS compose.yaml *.tar.gz
+            SHA256SUMS compose.yaml orb.yml *.tgz *.tar.gz

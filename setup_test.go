@@ -44,8 +44,8 @@ func TestFirstRun(t *testing.T) {
 		t.Fatal("setup failed open")
 	}
 	w := api("POST", "setup", admin, data)
-	var result map[string]string
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result["runToken"]) < 24 || !strings.Contains(result["workflow"], "pull_request_target") {
+	var result struct{ RunToken, Workflow string }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.RunToken) < 24 || !strings.Contains(result.Workflow, "pull_request_target") {
 		t.Fatal("setup failed", w.Code)
 	}
 	info, err := os.Stat(path + ".setup")
@@ -57,7 +57,7 @@ func TestFirstRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = api("GET", "state", admin, "")
-	if !strings.Contains(w.Body.String(), "owner/project") || strings.Contains(w.Body.String(), result["runToken"]) || api("GET", "state", result["runToken"], "").Code == 200 || api("POST", "setup", admin, data).Code == 200 {
+	if !strings.Contains(w.Body.String(), "owner/project") || strings.Contains(w.Body.String(), result.RunToken) || api("GET", "state", result.RunToken, "").Code == 200 || api("POST", "setup", admin, data).Code == 200 {
 		t.Fatal("unsafe setup after restart")
 	}
 }

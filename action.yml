@@ -1,0 +1,29 @@
+name: Keep It Safe PR review
+description: Trigger a self-hosted Keep It Safe review without checking out pull request code
+author: Keep It Safe
+branding:
+  icon: shield
+  color: green
+inputs:
+  runner-url:
+    description: Trusted HTTPS origin of the runner
+    required: true
+  run-token:
+    description: Repository-specific CI token
+    required: true
+  number:
+    description: Pull request number
+    default: ${{ github.event.pull_request.number }}
+  sha:
+    description: Pull request head SHA
+    default: ${{ github.event.pull_request.head.sha }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RUNNER_URL: ${{ inputs.runner-url }}
+        RUN_TOKEN: ${{ inputs.run-token }}
+        PR_NUMBER: ${{ inputs.number }}
+        PR_SHA: ${{ inputs.sha }}
+      run: sh "$GITHUB_ACTION_PATH/integrations/run.sh"

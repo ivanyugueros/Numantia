@@ -24,6 +24,7 @@ import (
 
 // Each repository gets its own cache, including in multi-repository mode.
 type appCredential struct {
+	hook           string
 	id, installURL string
 	key            *rsa.PrivateKey
 	mu             sync.Mutex
@@ -34,7 +35,7 @@ type appCredential struct {
 func loadCredential() (*appCredential, error) {
 	id, slug, file := os.Getenv("GITHUB_APP_ID"), os.Getenv("GITHUB_APP_SLUG"), os.Getenv("GITHUB_APP_PRIVATE_KEY_FILE")
 	if id+slug+file == "" {
-		return nil, nil
+		return registeredApp()
 	}
 	n, err := strconv.ParseUint(id, 10, 64)
 	if err != nil || n == 0 || !regexp.MustCompile("^[a-zA-Z0-9-]+$").MatchString(slug) || file == "" {
@@ -48,6 +49,9 @@ func loadCredential() (*appCredential, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseCredential(id, host, slug, data)
+}
+func parseCredential(id, host, slug string, data []byte) (*appCredential, error) {
 	block, _ := pem.Decode(data)
 	if block == nil {
 		return nil, errors.New("expected a PEM private key")
@@ -119,7 +123,11 @@ func (r Runner) credential(force bool) (string, error) {
 		return "", errors.New("missing GitHub installation")
 	}
 	_, name, _ := strings.Cut(r.Repo, "/")
-	body, _ := json.Marshal(map[string]any{"repositories": []string{name}, "permissions": map[string]string{"contents": "read", "pull_requests": "write"}})
+	permissions := map[string]string{"contents": "read", "pull_requests": "write"}
+	if r.checkRuns {
+		permissions["checks"] = "write"
+	}
+	body, _ := json.Marshal(map[string]any{"repositories": []string{name}, "permissions": permissions})
 	var result struct {
 		Token   string
 		Expires time.Time `json:"expires_at"`
