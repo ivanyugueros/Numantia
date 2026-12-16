@@ -3,3 +3,4 @@ data/
 /pr-runner
 .env.*
 !.env.example
+/keep-it-safe

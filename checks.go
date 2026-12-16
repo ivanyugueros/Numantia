@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ivanyugueros/pr-runner/sdk"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -66,21 +67,19 @@ func parseCheck(data []byte) (Check, error) {
 			return c, err
 		}
 	}
+	if c.Kind == "plugin" && !pluginID.MatchString(c.Rule) {
+		return c, errors.New("invalid plugin name")
+	}
 	return c, nil
 }
 
-type File struct {
-	Filename             string
-	Previous             string `json:"previous_filename"`
-	Status               string
-	Additions, Deletions int
-	Patch                string
-}
+type File = sdk.File
 type Finding struct {
 	ID, Name, Kind, Status, Detail string
 	Revision                       int
 }
 type Engine struct {
+	Plugins    map[string]Plugin
 	Client     *http.Client
 	Key, Model string
 }

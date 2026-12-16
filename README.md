@@ -1,6 +1,6 @@
-# PR Runner
+# Keep It Safe
 
-[MIT licensed](LICENSE) · [Deployment guide](deploy/README.md) · [Check schema](schemas/check-v1.json)
+[Governance guide](GOVERNANCE.md) · [MIT licensed](LICENSE) · [Deployment guide](deploy/README.md) · [Check schema](schemas/check-v1.json)
 
 Run deterministic guardrails and optional AI checks against GitHub pull requests. Create policies in the web console, trigger reviews from CI, and see every enabled check in one commit-specific GitHub review.
 
@@ -11,7 +11,16 @@ Browser  ── versioned policies ───────────────
                     OpenAI API    ◀── patches for enabled AI rules ─┘
 ```
 
-The service reads the PR from GitHub. It never checks out or executes submitted code. Keep builds, tests and arbitrary commands in isolated CI jobs. Each installation manages one GitHub repository.
+The service reads the PR from GitHub. It never checks out or executes submitted code. Keep builds, tests and arbitrary commands in isolated CI jobs. One installation can manage multiple GitHub repositories with separate credentials, inherited organization rules and independent review histories.
+
+## What you can do
+
+- Manage multiple repositories from one console and inherit organization rules with expiring exceptions.
+- Review versioned policies in Git, simulate drafts against historical PRs and configure risk weights for components and owners.
+- Add language-independent HTTPS checks with the [Go SDK](sdk/plugin.go) or [Python example](examples/plugin.py).
+- Rate AI flags, compare repeat verdicts and model changes, inspect risk history and export a compliance report.
+
+See the [operator guide](GOVERNANCE.md) for setup, API contracts and migration from PR Runner.
 
 ## Choose your environment
 
@@ -52,7 +61,7 @@ Expose the service through an HTTPS reverse proxy reachable from your CI workers
 | Provider | Setup |
 | --- | --- |
 | GitHub Actions | Copy [the workflow](integrations/github.yml) to `.github/workflows/review.yml` in the target repository. Set the Actions variable and secret above. In this repository the workflow is preinstalled and skips until the URL is configured. |
-| CircleCI | Merge [the example](integrations/circleci.yml) into `.circleci/config.yml`. Use a restricted `pr-runner` context in trusted PR pipelines only. Supply `PR_NUMBER` when the integration omits PR metadata. |
+| CircleCI | Merge [the example](integrations/circleci.yml) into `.circleci/config.yml`. Use a restricted `keep-it-safe` context in trusted PR pipelines only. Supply `PR_NUMBER` when the integration omits PR metadata. |
 | Other CI | Run [run.sh](integrations/run.sh) from a trusted copy with `PR_NUMBER`, `PR_SHA`, `RUNNER_URL` and `RUN_TOKEN`. Requires POSIX sh and curl 7.76+. |
 
 Use the PR head SHA, never the temporary merge commit. The GitHub trigger uses the base workflow with no checkout. Do not execute PR code in a job carrying secrets. Fork PRs can trigger reviews and model costs. Restrict triggers or require maintainer approval when necessary.
@@ -86,12 +95,14 @@ Every check conforms to [JSON Schema v1](schemas/check-v1.json), also available 
 | lines | Additions plus deletions exceed the integer in the rule |
 | path | A Go regular expression matches the old or current path |
 | added | A Go regular expression matches an added line without its diff prefix |
-| ai | An OpenAI model evaluates the written policy and returns a flag with evidence |
+| plugin | A registered HTTPS plugin returns a flag |
+| ai | A configured model evaluates the written policy and returns a flag with evidence |
 
 To use AI, set `OPENAI_API_KEY`, optionally set `OPENAI_MODEL`, recreate the container and enable an AI check in the console. Enabled AI checks send file paths and patches, including removed text, to the configured model endpoint (OpenAI by default). Review usage costs and data permissions first. Findings appear on the PR and may contain sensitive details. Model text is untrusted. Missing credentials, uncertain results, malformed responses and inputs beyond 60,000 serialized bytes fail the check. The runner requires at least one enabled deterministic check.
 
 **Automatic approval defaults to off.** Set `AUTO_APPROVE=true` only after testing your policies. The runner submits an APPROVE review only when every enabled check passes and all these conditions hold.
 
+- The configured risk score stays at or below the low-risk threshold.
 - The PR is open, ready for review, from the same repository and targets `BASE_BRANCH` (default main).
 - At most 30 added plus deleted lines affect up to three existing regular, non-executable Markdown files named README.md at the root or under docs/ with simple path names.
 - The GitHub file list and raw diff agree, and the head and base are unchanged at the final read.
@@ -102,7 +113,7 @@ Other changes receive a COMMENT review. Binary, truncated or missing patches and
 
 ## Operate and extend
 
-Run one replica with a durable volume and back up the state file. The service serializes runs and edits and stores revision history and review summaries in an atomically replaced JSON file. Use distinct credentials and volumes per repository. For concurrent workers, first replace the file store and process lock with transactional storage and a queue.
+Run one replica with a durable volume and back up the state file. The service serializes runs and edits within each repository and stores revision history and review summaries in an atomically replaced JSON file. Use distinct CI credentials per repository. For concurrent workers, first replace the file store and process lock with transactional storage and a queue.
 
 The admin API exposes `GET /api/v1/state` and `POST /api/v1/checks` with a bearer admin token. Post one check object as shown above. Seed new installations with [defaults.json](defaults.json). To add a check kind, update the schema, implement its case in [checks.go](checks.go), add the editor option and tests. Introduce a new schema version for incompatible contracts and retain a validator for stored versions.
 

@@ -1,0 +1,24 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://pr-runner.example/schemas/policy-v1.json",
+  "type":"object","additionalProperties":false,
+  "required":["apiVersion","repository","parent","checks","risk"],
+  "properties":{
+    "apiVersion":{"const":"v1"},
+    "repository":{"type":"string","minLength":3},
+    "parent":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "checks":{"type":"array","items":{"$ref":"check-v1.json"}},
+    "risk":{"type":"object","additionalProperties":false,
+      "required":["maxLow","perLine","perFile","aiFlag","components"],
+      "properties":{
+        "maxLow":{"$ref":"#/$defs/weight"},"perLine":{"$ref":"#/$defs/weight"},
+        "perFile":{"$ref":"#/$defs/weight"},"aiFlag":{"$ref":"#/$defs/weight"},
+        "components":{"type":"array","maxItems":100,"items":{
+          "type":"object","additionalProperties":false,"required":["pattern","owners","points","nonOwner"],
+          "properties":{"pattern":{"type":"string","minLength":1},"owners":{"type":"array","items":{"type":"string","minLength":1}},"points":{"$ref":"#/$defs/weight"},"nonOwner":{"$ref":"#/$defs/weight"}}
+        }}
+      }
+    }
+  },
+  "$defs":{"weight":{"type":"integer","minimum":0,"maximum":100}}
+}

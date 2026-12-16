@@ -1,4 +1,4 @@
-name: PR runner
+name: Keep It Safe
 on:
   pull_request:
   push:
@@ -51,13 +51,13 @@ jobs:
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: '0'
         run: |
-          binary=pr-runner
-          if [ "$GOOS" = windows ]; then binary=pr-runner.exe; fi
+          binary=keep-it-safe
+          if [ "$GOOS" = windows ]; then binary=keep-it-safe.exe; fi
           go build -trimpath -o "$binary" .
           sha256sum "$binary" > SHA256SUMS
-          tar -czf "pr-runner-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md deploy .env.example integrations
+          tar -czf "keep-it-safe-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md GOVERNANCE.md deploy .env.example integrations examples schemas
       - uses: actions/upload-artifact@v4
         with:
-          name: pr-runner-${{ matrix.os }}-${{ matrix.arch }}
+          name: keep-it-safe-${{ matrix.os }}-${{ matrix.arch }}
           path: '*.tar.gz'
           if-no-files-found: error

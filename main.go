@@ -144,7 +144,7 @@ func run() error {
 			return nil
 		}
 	}
-	return errors.New("usage: pr-runner init owner/repository | pr-runner serve | pr-runner eval < cases.json | pr-runner review < changes.diff")
+	return errors.New("usage: keep-it-safe init owner/repository | keep-it-safe serve | keep-it-safe eval < cases.json | keep-it-safe review < changes.diff")
 }
 
 func main() {

@@ -1,0 +1,23 @@
+name: Export Keep It Safe policy
+on: workflow_dispatch
+permissions: {}
+jobs:
+  export:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment: policy-admin
+    steps:
+      - name: Download repository policy
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          RUNNER_URL: ${{ vars.RUNNER_URL }}
+        run: |
+          : "${SYNC_TOKEN:?}" "${RUNNER_URL:?}"
+          curl --proto '=https' --silent --show-error --fail --max-time 60 \
+            -H "Authorization: Bearer $SYNC_TOKEN" "${RUNNER_URL%/}/api/v1/policy" | jq . > policy.json
+          test -s policy.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keep-it-safe-policy
+          path: policy.json
+          retention-days: 1

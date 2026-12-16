@@ -3,6 +3,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=secret,id=build_ca if [ -f /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; go mod download
 COPY *.go defaults.json ./
+COPY sdk/ sdk/
 COPY schemas/ schemas/
 COPY ui/ ui/
 ARG TARGETOS TARGETARCH

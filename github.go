@@ -20,6 +20,7 @@ type Ref struct {
 	}
 }
 type Pull struct {
+	User                 struct{ Login string }
 	Head, Base           Ref
 	Draft                bool
 	State                string
@@ -27,6 +28,9 @@ type Pull struct {
 	Additions, Deletions int
 }
 type Report struct {
+	ID, Model, PolicyHash              string
+	Score                              int
+	Factors                            []string
 	Number                             int
 	SHA, BaseSHA, Time, Risk, Decision string
 	Findings                           []Finding
@@ -142,7 +146,7 @@ func (rep Report) passed() bool {
 }
 func (rep Report) comment() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "### PR Runner · %s\n\nRisk **%s** · commit `%s`\n\n", rep.Decision, rep.Risk, rep.SHA)
+	fmt.Fprintf(&b, "### Keep It Safe · %s\n\nRisk **%s** · %d/100 · commit `%s`\n\n", rep.Decision, rep.Risk, rep.Score, rep.SHA)
 	for _, f := range rep.Findings {
 		detail := strings.ReplaceAll(strings.Join(strings.Fields(f.Name+" — "+f.Detail), " "), "@", "＠")
 		fmt.Fprintf(&b, "    %-5s [%s · %s r%d] %s\n", strings.ToUpper(f.Status), f.Kind, f.ID, f.Revision, detail)
@@ -152,17 +156,23 @@ func (rep Report) comment() string {
 
 func (rep Report) key() string { return fmt.Sprintf("%d/%s", rep.Number, rep.SHA) }
 
-func (r *App) runPR(n int, expected string, checks []Check) (Report, error) {
+func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, simulate bool) (Report, error) {
 	path := fmt.Sprint(n)
 	var p Pull
 	rep := Report{Number: n, Time: time.Now().UTC().Format(time.RFC3339), Risk: "manual", Decision: "Review required"}
+	rep.ID = digest([]any{n, time.Now().UnixNano(), r.Repo})
+	rep.PolicyHash = digest([]any{checks, risk})
+	rep.Model = r.Model
+	if rep.Model == "" {
+		rep.Model = "gpt-4.1-mini"
+	}
 	if r.Token == "" {
 		return rep, errors.New("GitHub token not configured")
 	}
 	if err := r.github(path, nil, &p); err != nil {
 		return rep, err
 	}
-	if p.State != "open" || !shaPattern.MatchString(p.Head.SHA) || !shaPattern.MatchString(p.Base.SHA) || p.Head.SHA != expected || p.Base.Repo.FullName != r.Repo {
+	if (!simulate && (p.State != "open" || p.Head.SHA != expected)) || !shaPattern.MatchString(p.Head.SHA) || !shaPattern.MatchString(p.Base.SHA) || p.Base.Repo.FullName != r.Repo {
 		return rep, errors.New("PR closed, wrong repository or stale commit")
 	}
 	rep.SHA = p.Head.SHA
@@ -175,11 +185,13 @@ func (r *App) runPR(n int, expected string, checks []Check) (Report, error) {
 		if !c.Enabled {
 			continue
 		}
-		if c.Kind != "ai" {
+		if c.Kind != "ai" && c.Kind != "plugin" {
 			deterministic = true
 		}
 		status, detail := "error", "Incomplete patch or file limit exceeded"
-		if ok {
+		if ok && c.Kind == "plugin" {
+			status, detail = r.plugin(c, rep, files, simulate)
+		} else if ok {
 			status, detail = r.check(c, files, p.Additions+p.Deletions)
 		}
 		rep.Findings = append(rep.Findings, Finding{c.ID, c.Name, c.Kind, status, detail, c.Revision})
@@ -187,10 +199,15 @@ func (r *App) runPR(n int, expected string, checks []Check) (Report, error) {
 	if !deterministic {
 		rep.Findings = append(rep.Findings, Finding{"policy", "Policy", "system", "error", "Enable a deterministic check", 1})
 	}
+	risk.score(p, files, &rep)
 	event := "COMMENT"
-	if rep.passed() && !r.state.Blocked[rep.key()] && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
+	if rep.passed() && rep.Score <= risk.MaxLow && (simulate || !r.state.Blocked[rep.key()]) && p.Changed <= 3 && p.Additions+p.Deletions <= 30 {
+		candidate := p
+		if simulate {
+			candidate.State = "open"
+		}
 		var diff string
-		if r.github(path, nil, &diff) == nil && lowRisk(p, r.Repo, r.Branch, files, diff) {
+		if r.github(path, nil, &diff) == nil && lowRisk(candidate, r.Repo, r.Branch, files, diff) {
 			rep.Risk = "low"
 		}
 	}
@@ -200,6 +217,15 @@ func (r *App) runPR(n int, expected string, checks []Check) (Report, error) {
 	}
 	if current != p {
 		return rep, errors.New("PR changed during review, retry with current head")
+	}
+	if simulate {
+		rep.Decision = "Manual review"
+		if !rep.passed() {
+			rep.Decision = "Blocked"
+		} else if rep.Risk == "low" {
+			rep.Decision = "Eligible"
+		}
+		return rep, nil
 	}
 	approved, err := r.recordDecision(&rep, r.Approve && rep.Risk == "low")
 	if err != nil {

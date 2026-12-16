@@ -1,6 +1,6 @@
 # Deploy on your infrastructure
 
-The same Go executable serves the web console and processes reviews. Use one process and one persistent, writable directory per repository. Every option below uses the same REST API and environment variables. No hosted PR Runner account is involved.
+The same Go executable serves the web console and processes reviews. Use one process per installation with persistent, writable storage. Every option below uses the same REST API and environment variables. No hosted Keep It Safe account is involved.
 
 ## Configure once
 
@@ -22,30 +22,30 @@ Only use trusted HTTPS endpoints. They receive the corresponding credentials and
 
 ## Native binary or VM
 
-For a prebuilt executable, open a successful **PR runner** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./pr-runner init owner/project` to generate .env before configuring your service.
+For a prebuilt executable, open a successful **Keep It Safe** push run under **Actions** in your repository. Download the matching artifact, unzip it and extract the tar archive. Choose darwin for macOS, amd64 for x86-64, or arm64 for ARM. CI artifacts require a GitHub login and expire according to repository settings. Check the binary with `sha256sum -c SHA256SUMS` or your platform equivalent. Run `./keep-it-safe init owner/project` to generate .env before configuring your service.
 
 Alternatively, build on the target with Go 1.23+ or cross-compile from another machine.
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -o pr-runner .
+CGO_ENABLED=0 go build -trimpath -o keep-it-safe .
 # Example cross-build
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o pr-runner-arm64 .
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o keep-it-safe-arm64 .
 ```
 
-Export settings using your service manager, then run `./pr-runner serve`. The binary reads environment variables. Compose and the systemd example load the configuration file for you. On Windows use `pr-runner.exe serve` and restrict the configuration file with Windows ACLs.
+Export settings using your service manager, then run `./keep-it-safe serve`. The binary reads environment variables. Compose and the systemd example load the configuration file for you. On Windows use `keep-it-safe.exe serve` and restrict the configuration file with Windows ACLs.
 
 For Linux with systemd, install the matching binary and a populated configuration.
 
 ```sh
-sudo install -m 0755 pr-runner /usr/local/bin/pr-runner
-sudo install -m 0600 .env /etc/pr-runner.env
-sudo install -m 0644 deploy/pr-runner.service /etc/systemd/system/
+sudo install -m 0755 keep-it-safe /usr/local/bin/keep-it-safe
+sudo install -m 0600 .env /etc/keep-it-safe.env
+sudo install -m 0644 deploy/keep-it-safe.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now pr-runner
+sudo systemctl enable --now keep-it-safe
 curl -fsS http://127.0.0.1:3000/healthz
 ```
 
-The service uses a dynamic account and /var/lib/pr-runner for state.
+The service uses a dynamic account and /var/lib/keep-it-safe for state.
 
 ## Container platform
 
@@ -62,10 +62,10 @@ Alternatively use `docker build -t "$IMAGE" .` and `docker push "$IMAGE"` for th
 Use the desired kubectl context and namespace. The manifest expects a default StorageClass and a registry accessible to your nodes. Configure an image pull secret if needed. Create the secret from a simple unquoted KEY=value file with no shell substitutions. Avoid putting tokens in the manifest.
 
 ```sh
-kubectl create secret generic pr-runner-env --from-env-file=.env
-sed "s|registry.example.com/pr-runner:local|${IMAGE:?set IMAGE}|g" deploy/kubernetes.yaml | kubectl apply -f -
-kubectl rollout status deployment/pr-runner
-kubectl port-forward service/pr-runner 3000:3000
+kubectl create secret generic keep-it-safe-env --from-env-file=.env
+sed "s|registry.example.com/keep-it-safe:local|${IMAGE:?set IMAGE}|g" deploy/kubernetes.yaml | kubectl apply -f -
+kubectl rollout status deployment/keep-it-safe
+kubectl port-forward service/keep-it-safe 3000:3000
 ```
 
 Open http://127.0.0.1:3000. The ClusterIP service has no public ingress. After rotating secrets restart the deployment. Keep the claim when upgrading. Back up the entire state directory before moving an instance and stop the old writer first.

@@ -1,0 +1,14 @@
+{
+  "apiVersion": "v1",
+  "repositories": [
+    {"repo":"sample/project","runTokenEnv":"RUN_TOKEN","syncTokenEnv":"SYNC_TOKEN","branch":"main"},
+    {"repo":"sample/backend","runTokenEnv":"BACKEND_RUN_TOKEN","branch":"main",
+     "exceptions":[{"id":"org-infrastructure","reason":"Migration tracked in OPS-42","until":"2025-01-01T00:00:00Z"}]}
+  ],
+  "organizations": {
+    "sample":[{"apiVersion":"v1","id":"org-infrastructure","revision":1,"name":"Infrastructure review","kind":"path","enabled":true,"rule":"^infra/"}]
+  },
+  "plugins": {
+    "migration-review":{"url":"https://plugins.example.org/check","tokenEnv":"PLUGIN_TOKEN"}
+  }
+}

@@ -1,15 +1,15 @@
 [Unit]
-Description=PR Runner
+Description=Keep It Safe
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 DynamicUser=true
-StateDirectory=pr-runner
+StateDirectory=keep-it-safe
 StateDirectoryMode=0700
-Environment=STATE_FILE=/var/lib/pr-runner/state.json
-EnvironmentFile=/etc/pr-runner.env
-ExecStart=/usr/local/bin/pr-runner serve
+Environment=STATE_FILE=/var/lib/keep-it-safe/state.json
+EnvironmentFile=/etc/keep-it-safe.env
+ExecStart=/usr/local/bin/keep-it-safe serve
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

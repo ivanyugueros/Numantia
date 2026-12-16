@@ -55,3 +55,13 @@ details,.empty{padding:18px;border-bottom:1px solid var(--line)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:740px){.grid{grid-template-columns:1fr}.row{flex-wrap:wrap}.item{padding:16px;gap:10px}nav{gap:14px}nav a{font-size:12px}#repo{order:3;width:100%}header div{padding:12px 0}#filters select{max-width:45%}}
 .grid>section{min-width:0}nav{flex-wrap:wrap}#filters select{min-width:0}
+[hidden]{display:none!important}
+#tools{overflow-wrap:anywhere;margin-bottom:32px}
+#tools button,#tools input{margin:12px 10px 12px 0;max-width:100%}
+#draft{font:14px/1.5 monospace;background:#f7faf8;margin-top:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-bottom:24px}
+.cards div{padding:18px;background:#eff6ef;border-radius:12px}
+#repo{max-width:100%}
+nav button{white-space:nowrap}
+.risk-row{display:grid;grid-template-columns:65px minmax(0,1fr) 32px 80px;gap:8px;align-items:center;font-size:12px;margin:6px 0}
+.risk-row meter{width:100%;height:18px}
