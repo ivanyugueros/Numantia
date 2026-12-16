@@ -1,4 +1,4 @@
-module github.com/ivanyugueros/pr-runner
+module github.com/ivanyugueros/Numantia
 
 go 1.26.0
 

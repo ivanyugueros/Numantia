@@ -6,7 +6,7 @@ See [dashboard policy pull requests](deploy/gitops.md) for per-repository and ce
 
 See the [Numantia upgrade guide](deploy/upgrade.md) for existing policy paths, deployment names and GitHub branch protection.
 
-Stop the old writer and back up the full state directory first. The new executable is `numantia`. Single-repository mode still uses REPOSITORY, RUN_TOKEN, STATE_FILE and the existing state format. Keep the same data directory and Compose project name. If upgrading an existing systemd or Kubernetes deployment, update the executable or image in your existing definition and preserve your state path, claim, service identity and secrets. The newly named templates are for fresh installs. Do not start a second writer on the same storage. Keep the original module import path while the GitHub slug is pr-runner.
+Stop the old writer and back up the full state directory first. The new executable is `numantia`. Single-repository mode still uses REPOSITORY, RUN_TOKEN, STATE_FILE and the existing state format. Keep the same data directory and Compose project name. If upgrading an existing systemd or Kubernetes deployment, update the executable or image in your existing definition and preserve your state path, claim, service identity and secrets. The newly named templates are for fresh installs. Do not start a second writer on the same storage. Use the Go module path `github.com/ivanyugueros/Numantia` for new development. Existing tagged releases retain their original module declarations.
 
 ## Manage multiple repositories
 

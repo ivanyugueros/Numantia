@@ -33,7 +33,7 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: ivanyugueros/pr-runner@v0.3.1
+      - uses: ivanyugueros/Numantia@v0.3.1
         with:
           runner-url: ${{ vars.RUNNER_URL }}
           run-token: ${{ secrets.RUN_TOKEN }}

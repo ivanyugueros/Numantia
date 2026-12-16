@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ivanyugueros/pr-runner/sdk"
+	"github.com/ivanyugueros/Numantia/sdk"
 )
 
 func fleetFixture(t *testing.T) *Fleet {

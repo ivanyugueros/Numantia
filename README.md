@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml"><img alt="Build and test status" src="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/ivanyugueros/Numantia/actions/workflows/pr.yml"><img alt="Build and test status" src="https://github.com/ivanyugueros/Numantia/actions/workflows/pr.yml/badge.svg?branch=main"></a>
   <a href="go.mod"><img alt="Go 1.26 or newer" src="https://img.shields.io/badge/Go-1.26%2B-087e97?logo=go&amp;logoColor=white"></a>
   <a href="deploy/README.md"><img alt="Docker and Kubernetes" src="https://img.shields.io/badge/Docker-Kubernetes-315fc2?logo=docker&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-147655"></a>
@@ -15,7 +15,7 @@
   <a href="GOVERNANCE.md">Manage policies</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="schemas/check-v1.json">JSON Schema</a> ·
-  <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml">Download builds</a>
+  <a href="https://github.com/ivanyugueros/Numantia/actions/workflows/pr.yml">Download builds</a>
 </p>
 
 **Numantia** (formerly Keep It Safe) reviews GitHub pull requests on your infrastructure. Define rules in a dashboard or Git, add optional AI checks, and get one review showing what passed, what was flagged, and why.
@@ -77,12 +77,12 @@ Open [the console](http://127.0.0.1:3000). Use `printf '%s\n' "$ADMIN_TOKEN"` in
 
 ### Docker Compose and offline installs
 
-Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.1) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
+Download [the public release](https://github.com/ivanyugueros/Numantia/releases/tag/v0.3.1) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
 
 ```sh
 set -eu
 arch=amd64
-url=https://github.com/ivanyugueros/pr-runner/releases/download/v0.3.1
+url=https://github.com/ivanyugueros/Numantia/releases/download/v0.3.1
 archive=numantia-linux-$arch.tar.gz
 for file in "$archive" SHA256SUMS compose.yaml; do
   curl -fsSLO "$url/$file"
@@ -195,6 +195,12 @@ go run . eval < evals/cases.json
 
 The standalone eval command tests recorded outputs with exact, required and forbidden text assertions. Replace the included examples with application outputs. The separate `go run . review < changes.diff` command provides a local free-text model review and does not post to GitHub.
 
+## Continuous evaluation
+
+[GitHub Actions](.github/workflows/pr.yml) runs formatting checks, Go vet, race tests and recorded output evaluations on pull requests, pushes to main and daily at 03:17 UTC. Use **Run workflow** for a manual check. The scheduled job has read-only repository permissions and does not publish releases.
+
+Contributors can use the [review skill](.agents/skills/numantia-review/SKILL.md) and [release skill](.agents/skills/numantia-release/SKILL.md) to check policy safety, compatibility and distribution. The [local validation command](scripts/validate.sh) runs the same checks without GitHub credentials.
+
 ## Roadmap
 
 **Next up is v0.4.0**, focused on access control, reliability and release security. Our adoption goal is to get a first pull request reviewed within five minutes of installation.
@@ -203,10 +209,10 @@ The standalone eval command tests recorded outputs with exact, required and forb
 
 | Version | What shipped |
 | --- | --- |
-| [v0.3.1](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.1) | Numantia branding, CLI, container and chart. [Upgrade from Keep It Safe](deploy/upgrade.md). |
-| [v0.3.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.0) | GitHub App registration, signed webhooks, GitHub Checks with inline annotations, policy templates, Helm, Terraform, a GitHub Action and a CircleCI inline orb. |
-| [v0.2.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.2.0) | Dashboard edits can open policy PRs in each project or a central repository. The runner syncs policies after merge. |
-| [v0.1.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.1.0) | Self-hosted Go runner, dashboard, deterministic and optional AI checks, OPA policies, Docker images and CI integrations. |
+| [v0.3.1](https://github.com/ivanyugueros/Numantia/releases/tag/v0.3.1) | Numantia branding, CLI, container and chart. [Upgrade from Keep It Safe](deploy/upgrade.md). |
+| [v0.3.0](https://github.com/ivanyugueros/Numantia/releases/tag/v0.3.0) | GitHub App registration, signed webhooks, GitHub Checks with inline annotations, policy templates, Helm, Terraform, a GitHub Action and a CircleCI inline orb. |
+| [v0.2.0](https://github.com/ivanyugueros/Numantia/releases/tag/v0.2.0) | Dashboard edits can open policy PRs in each project or a central repository. The runner syncs policies after merge. |
+| [v0.1.0](https://github.com/ivanyugueros/Numantia/releases/tag/v0.1.0) | Self-hosted Go runner, dashboard, deterministic and optional AI checks, OPA policies, Docker images and CI integrations. |
 
 ### Planned milestones
 

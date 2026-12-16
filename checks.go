@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ivanyugueros/pr-runner/sdk"
+	"github.com/ivanyugueros/Numantia/sdk"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
