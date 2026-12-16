@@ -1,6 +1,6 @@
 # Upgrade from Keep It Safe to Numantia
 
-Numantia v0.3.1 uses the existing v1 APIs, policy schemas, GitHub App credentials and state files. Older releases remain available under their original names. The GitHub Action and Go module still use `github.com/ivanyugueros/pr-runner` as the repository location.
+Numantia v0.3.1 uses the existing v1 APIs, policy schemas, GitHub App credentials and state files. Older releases remain available under their original names. Use `ivanyugueros/Numantia@v0.3.1` for the GitHub Action. GitHub does not redirect renamed actions. For Go imports on the main branch use `github.com/ivanyugueros/Numantia/sdk`. The v0.3.1 source archive retains its original module path. SDK consumers upgrading from that release must change the import and go.mod requirement together. The HTTP plugin protocol remains v1.
 
 1. Stop the previous runner and back up the entire state directory, including setup, App registration and webhook files. Preserve the existing volume, secrets and STATE_FILE. Only one runner may write to that volume.
 2. Switch the image to `ghcr.io/ivanyugueros/numantia:v0.3.1` or install the `numantia` binary. Keep your existing Docker volume name, Compose project, Helm release name and Secret references. Set NUMANTIA_IMAGE when using the new Compose file. It also honors KEEP_IT_SAFE_IMAGE, so check for old version pins. Existing systemd installations can keep their old unit and state path by installing the new executable at the previous binary location.

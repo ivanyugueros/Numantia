@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"regexp"
 
-	"github.com/ivanyugueros/pr-runner/sdk"
+	"github.com/ivanyugueros/Numantia/sdk"
 )
 
 type Plugin struct {

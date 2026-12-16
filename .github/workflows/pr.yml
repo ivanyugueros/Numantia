@@ -1,5 +1,8 @@
 name: Numantia
 on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -25,7 +28,7 @@ jobs:
           cat "$RUNNER_TEMP/format"
           test ! -s "$RUNNER_TEMP/format"
       - run: go vet ./...
-      - run: go test -count=1 ./...
+      - run: go test -race -count=1 ./...
       - run: go run . eval < evals/cases.json
 
   binaries:
