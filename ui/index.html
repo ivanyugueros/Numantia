@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Runner · Guardrails</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect width="32" height="32" rx="9" fill="#114b39" stroke="none"/><path d="M10 10v12M16 12l4-4m-4 4 4 4m-4-4h5q2 0 2 3v6" stroke="white"/><g fill="white" stroke="none"><circle cx="10" cy="9" r="3"/><circle cx="10" cy="23" r="3"/><circle cx="23" cy="22" r="3"/></g></svg>PR Runner</strong><span id="repo"></span><button hidden id="logout">Sign out</button></div></header>
+<main class="wrap">
+<form id="login" class="panel">
+<small>ADMIN CONSOLE</small><h1>Review guardrails</h1>
+<p>Sign in to manage repository checks and view pull request reviews.</p>
+<label>Admin token<input id="token" type="password" required autocomplete="current-password"></label>
+<button class="primary">Sign in</button><p class="error" role="alert"></p>
+</form>
+<section hidden id="workspace">
+<nav><button class="active" id="checks">Checks</button><button id="runs">Run history</button><a href="/schemas/check-v1.json" target="_blank">JSON Schema ↗</a></nav>
+<div class="row"><div><h1 id="heading"></h1><p id="subtitle"></p></div><button class="primary" id="new">+ New check</button></div>
+<div class="grid"><section><div id="filters"><input type="search" placeholder="Search checks" aria-label="Search checks" id="search"><select id="type" aria-label="Filter by type"><option value="">All types</option><option value="ai">AI</option><option value="other">Deterministic</option></select></div><div class="panel" id="list"></div></section>
+<aside><div class="panel"><small>APPROVAL POLICY</small><h2 id="approval"></h2><p>Automatic approval requires all enabled checks to pass on a small edit to existing Markdown documentation.</p><hr><div id="status"></div></div><button id="refresh">Refresh data</button></aside></div>
+<p class="error" id="message" role="alert"></p>
+</section>
+</main>
+<dialog><form id="editor">
+<div class="row"><h2 id="title"></h2><button type="button" id="close" aria-label="Close">×</button></div>
+<label>Check name<input id="name" maxlength="80" required placeholder="Example: Restrict database changes"></label>
+<label>Stable ID<input id="identifier" required pattern="[a-z][a-z0-9\-]{0,47}" placeholder="database-changes"></label>
+<label>Check type<select id="kind"><option value="path">Protected path</option><option value="added">Added text</option><option value="lines">Change size</option><option value="ai">AI review</option></select></label>
+<label>Rule<textarea rows="3" id="rule" maxlength="1000" required></textarea></label><p id="hint"></p>
+<label><input type="checkbox" id="enabled"> Enabled</label>
+<details id="history"><summary>Revision history</summary><pre></pre></details>
+<p class="error" role="alert"></p><button class="primary" id="save">Save check</button>
+</form></dialog>
+</body></html>

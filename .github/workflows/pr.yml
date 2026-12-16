@@ -1,0 +1,29 @@
+name: PR runner
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Formatting
+        run: |
+          gofmt -l . > "$RUNNER_TEMP/format"
+          cat "$RUNNER_TEMP/format"
+          test ! -s "$RUNNER_TEMP/format"
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go run . eval < evals/cases.json

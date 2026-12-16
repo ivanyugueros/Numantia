@@ -1,0 +1,214 @@
+package main
+
+import (
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed ui/*
+var web embed.FS
+
+type State struct {
+	History []Check
+	Reports []Report
+}
+type App struct {
+	Runner
+	admin, trigger, file string
+	busy                 sync.Mutex
+	mu                   sync.RWMutex
+	state                State
+}
+
+func (a *App) load() error {
+	data, err := os.ReadFile(a.file)
+	if errors.Is(err, os.ErrNotExist) {
+		if err = json.Unmarshal(defaults, &a.state.History); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	} else if err = json.Unmarshal(data, &a.state); err != nil {
+		return err
+	}
+	revisions := map[string]int{}
+	for _, c := range a.state.History {
+		b, _ := json.Marshal(c)
+		if _, err := parseCheck(b); err != nil {
+			return err
+		}
+		revisions[c.ID]++
+		if revisions[c.ID] != c.Revision {
+			return errors.New("invalid policy history")
+		}
+	}
+	return nil
+}
+func (a *App) save(next State) error {
+	data, err := json.Marshal(next)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(filepath.Dir(a.file), 0700); err != nil {
+		return err
+	}
+	tmp := a.file + ".tmp"
+	if err = os.WriteFile(tmp, data, 0600); err != nil {
+		return err
+	}
+	if err = os.Rename(tmp, a.file); err != nil {
+		return err
+	}
+	a.state = next
+	return nil
+}
+func send(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+func authorized(r *http.Request, token string) bool {
+	return token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) == 1
+}
+func (a *App) api(w http.ResponseWriter, r *http.Request) {
+	admin := authorized(r, a.admin)
+	if !admin && !(r.URL.Path == "/api/v1/run" && authorized(r, a.trigger)) {
+		http.Error(w, "Invalid access token", 401)
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/api/v1/state" {
+		a.mu.RLock()
+		defer a.mu.RUnlock()
+		send(w, map[string]any{"repo": a.Repo, "approval": a.Approve, "model": a.Key != "", "github": a.Token != "", "checks": latest(a.state.History), "history": a.state.History, "reports": a.state.Reports})
+		return
+	}
+	if r.Method != "POST" {
+		http.Error(w, "Method not allowed", 405)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
+	if err != nil {
+		http.Error(w, "Request too large", 413)
+		return
+	}
+	if !a.busy.TryLock() {
+		http.Error(w, "Review in progress, retry shortly", 409)
+		return
+	}
+	defer a.busy.Unlock()
+	next := a.state
+	switch r.URL.Path {
+	case "/api/v1/checks":
+		c, err := parseCheck(data)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		rev := 1
+		for _, old := range latest(next.History) {
+			if old.ID == c.ID {
+				rev = old.Revision + 1
+			}
+		}
+		if c.Revision != rev {
+			http.Error(w, "Revision conflict. Refresh the check list.", 409)
+			return
+		}
+		next.History = append(next.History, c)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.save(next) != nil {
+			http.Error(w, "Unable to save check", 500)
+			return
+		}
+		send(w, c)
+	case "/api/v1/run":
+		var input struct {
+			Number int
+			SHA    string
+		}
+		if json.Unmarshal(data, &input) != nil || input.Number < 1 || !shaPattern.MatchString(input.SHA) {
+			http.Error(w, "Provide a PR number and 40-character head SHA", 400)
+			return
+		}
+		rep, err := a.runPR(input.Number, input.SHA, latest(next.History))
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		next.Reports = append([]Report{rep}, next.Reports...)
+		if len(next.Reports) > 100 {
+			next.Reports = next.Reports[:100]
+		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.save(next) != nil {
+			http.Error(w, "Review posted but history save failed", 500)
+			return
+		}
+		if !rep.passed() {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(422)
+		}
+		send(w, rep)
+	default:
+		http.NotFound(w, r)
+	}
+}
+func (a *App) handler() http.Handler {
+	mux := http.NewServeMux()
+	assets, _ := fs.Sub(web, "ui")
+	mux.Handle("/", http.FileServer(http.FS(assets)))
+	mux.HandleFunc("/api/", a.api)
+	mux.HandleFunc("GET /schemas/check-v1.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/schema+json")
+		w.Write(schema)
+	})
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		mux.ServeHTTP(w, r)
+	})
+}
+func env(name, fallback string) string {
+	if s := os.Getenv(name); s != "" {
+		return s
+	}
+	return fallback
+}
+func serve() error {
+	a := &App{admin: os.Getenv("ADMIN_TOKEN"), trigger: os.Getenv("RUN_TOKEN"), file: env("STATE_FILE", "data/state.json")}
+	if len(a.admin) < 24 || len(a.trigger) < 24 || a.trigger == a.admin {
+		return errors.New("set distinct ADMIN_TOKEN and RUN_TOKEN of at least 24 characters each")
+	}
+	a.Repo = os.Getenv("REPOSITORY")
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`).MatchString(a.Repo) {
+		return errors.New("set REPOSITORY to owner/name")
+	}
+	a.Token = os.Getenv("GITHUB_TOKEN")
+	a.Key = os.Getenv("OPENAI_API_KEY")
+	a.Model = os.Getenv("OPENAI_MODEL")
+	a.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	a.Branch = env("BASE_BRANCH", "main")
+	a.Approve = strings.ToLower(os.Getenv("AUTO_APPROVE")) == "true"
+	if err := a.load(); err != nil {
+		return err
+	}
+	addr := env("LISTEN", "127.0.0.1:3000")
+	fmt.Println("PR Runner listening on", addr)
+	server := http.Server{Addr: addr, Handler: a.handler(), ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}
+	return server.ListenAndServe()
+}

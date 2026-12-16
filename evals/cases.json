@@ -1,0 +1,4 @@
+[
+  {"name":"classifier label","output":"billing","exact":"billing"},
+  {"name":"support reply","output":"Please use the password reset link.","contains":["reset link"],"forbidden":["send your password"]}
+]

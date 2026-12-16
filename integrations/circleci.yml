@@ -1,0 +1,22 @@
+version: 2.1
+jobs:
+  review:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - run:
+          name: Review pull request
+          command: |
+            : "${RUNNER_URL:?}" "${RUN_TOKEN:?}"
+            CIRCLE_PULL_REQUEST=${CIRCLE_PULL_REQUEST:-}
+            number=${PR_NUMBER:-${CIRCLE_PR_NUMBER:-${CIRCLE_PULL_REQUEST##*/}}}
+            : "${number:?Missing PR number}" "${CIRCLE_SHA1:?}"
+            curl --proto '=https' --max-time 600 --silent --show-error --fail-with-body \
+              -H "Authorization: Bearer $RUN_TOKEN" -H 'Content-Type: application/json' \
+              --data "$(jq -nc --argjson number "$number" --arg sha "$CIRCLE_SHA1" '{number:$number,sha:$sha}')" \
+              "${RUNNER_URL%/}/api/v1/run"
+workflows:
+  guardrails:
+    jobs:
+      - review:
+          context: pr-runner

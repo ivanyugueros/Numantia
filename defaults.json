@@ -1,0 +1,6 @@
+[
+  {"apiVersion":"v1","id":"change-size","revision":1,"name":"Change size","kind":"lines","enabled":true,"rule":"300"},
+  {"apiVersion":"v1","id":"protected-paths","revision":1,"name":"Protected paths","kind":"path","enabled":true,"rule":"^(\\.github/|\\.circleci/|infra/|.*\\.env($|\\.))"},
+  {"apiVersion":"v1","id":"debug-output","revision":1,"name":"Debug statements","kind":"added","enabled":true,"rule":"console\\.log\\(|debugger;"},
+  {"apiVersion":"v1","id":"behavior","revision":1,"name":"Behavioral regressions","kind":"ai","enabled":false,"rule":"Flag concrete regressions introduced in the patch. Identify the affected file and the failure scenario."}
+]

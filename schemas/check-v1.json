@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pr-runner.example/schemas/check-v1.json",
+  "title": "PR Runner check v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "id", "revision", "name", "kind", "enabled", "rule"],
+  "properties": {
+    "apiVersion": {"const": "v1"},
+    "id": {"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"},
+    "revision": {"type":"integer","minimum":1,"maximum":2147483647},
+    "name": {"type":"string","pattern":"^[^\\r\\n]+$","minLength":1,"maxLength":80},
+    "enabled": {"type":"boolean"},
+    "kind": {"enum":["lines","path","added","ai"]},
+    "rule": {"type":"string","minLength":1,"maxLength":1000}
+  },
+  "if":{"properties":{"kind":{"const":"lines"}}},
+  "then":{"properties":{"rule":{"pattern":"^[1-9][0-9]{0,5}$"}}}
+}

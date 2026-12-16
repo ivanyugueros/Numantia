@@ -1,0 +1,23 @@
+name: Review guardrails
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions: {}
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      # No checkout, no PR code and no interpolated shell expressions.
+      - name: Request review of this head
+        env:
+          RUNNER_URL: ${{ vars.RUNNER_URL }}
+          RUN_TOKEN: ${{ secrets.RUN_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          : "${RUNNER_URL:?}" "${RUN_TOKEN:?}"
+          curl --proto '=https' --max-time 600 --silent --show-error --fail-with-body \
+            -H "Authorization: Bearer $RUN_TOKEN" -H 'Content-Type: application/json' \
+            --data "$(jq -nc --argjson number "$PR_NUMBER" --arg sha "$PR_SHA" '{number:$number,sha:$sha}')" \
+            "${RUNNER_URL%/}/api/v1/run"
