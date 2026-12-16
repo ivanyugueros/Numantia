@@ -54,6 +54,20 @@ Use your own infrastructure, GitHub.com or GitHub Enterprise Server, and optiona
 
 ### Run a prebuilt Docker image
 
+Run Keep It Safe directly from the public GitHub Container Registry. Docker selects the image for your CPU. No GitHub login or Go installation is required.
+
+```sh
+export ADMIN_TOKEN="$(openssl rand -hex 32)"
+docker run -d --name keep-it-safe --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 -v keep-it-safe-data:/data \
+  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  -e ADMIN_TOKEN ghcr.io/ivanyugueros/keep-it-safe:v0.1.0
+```
+
+Open [the console](http://127.0.0.1:3000). Use `printf '%s\n' "$ADMIN_TOKEN"` in a private terminal to get your sign-in token and store it in a password manager. Enter your repository and branch, save the CI token, then [connect CI](#connect-ci). For live reviews, configure a [GitHub App](deploy/github-app.md) or pass a dedicated bot token with `-e GITHUB_TOKEN` when creating the container. To enable AI checks, also pass `-e OPENAI_API_KEY` from your environment.
+
+### Docker Compose and offline installs
+
 Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.1.0) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
 
 ```sh
@@ -75,7 +89,7 @@ Open [the console](http://127.0.0.1:3000), sign in with the admin token from `.e
 
 To post reviews, [connect a GitHub App](deploy/github-app.md) or add a dedicated `GITHUB_TOKEN` to `.env` and run `docker compose up -d` again. [Connect CI](#connect-ci) over HTTPS. Localhost is only reachable on your own machine. Automatic approval and AI checks are opt-in.
 
-**Registry users** can set `KEEP_IT_SAFE_IMAGE=ghcr.io/ivanyugueros/keep-it-safe:v0.1.0` with registry read access. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
+**Registry users** can set `KEEP_IT_SAFE_IMAGE=ghcr.io/ivanyugueros/keep-it-safe:v0.1.0` to pull directly. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
 
 ### Build from source
 
