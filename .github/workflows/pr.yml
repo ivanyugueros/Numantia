@@ -55,7 +55,7 @@ jobs:
           if [ "$GOOS" = windows ]; then binary=keep-it-safe.exe; fi
           go build -trimpath -o "$binary" .
           sha256sum "$binary" > SHA256SUMS
-          tar -czf "keep-it-safe-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md GOVERNANCE.md deploy .env.example integrations examples schemas
+          tar -czf "keep-it-safe-$GOOS-$GOARCH.tar.gz" "$binary" SHA256SUMS LICENSE README.md GOVERNANCE.md deploy .env.example integrations examples schemas docs/assets go.mod sdk/plugin.go
       - uses: actions/upload-artifact@v4
         with:
           name: keep-it-safe-${{ matrix.os }}-${{ matrix.arch }}

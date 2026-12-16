@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#114b39"/><path d="M7 16l6 6 12-13" stroke="white" fill="none" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Keep It Safe</title>
+  <path fill="#073c37" d="M32 1 59 11v17q0 21-27 35Q5 49 5 28V11Z"/>
+  <path fill="#68f5bc" d="M32 6 54 14.5V28q0 17.5-22 29Q10 45.5 10 28V14.5Z"/>
+  <path fill="none" stroke="#073c37" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M19 30 29 40 45 22M29 40V24"/>
+  <g fill="#073c37">
+    <circle cx="19" cy="30" r="4"/>
+    <circle cx="29" cy="22" r="4"/>
+    <circle cx="45" cy="22" r="4"/>
+  </g>
+</svg>

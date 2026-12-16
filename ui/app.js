@@ -8,6 +8,35 @@ const tips = {
   ai:'Describe when to flag a change. Enabling this sends file names and patches to the configured model endpoint. A missing key fails the check.'
 }
 let token, state, revision, tab="checks", selected="", generation=0
+const outlines = {
+  checks:'M4 5h16v14H4z M8 12l3 3 5-6',
+  runs:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+  policy:'M8 3H5v7l-2 2 2 2v7h3m8-18h3v7l2 2-2 2v7h-3M10 12h4',
+  analytics:'M4 4v16h16M8 15v-4m5 4V6m5 9v-6',
+  audit:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6',
+  path:'M3 6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z M3 10h18',
+  added:'M9 5 2 12l7 7m6-14 7 7-7 7',
+  lines:'M4 6h16M4 12h11M4 18h7',
+  ai:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6',
+  plugin:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0ZM12 18v4',
+  new:'M12 5v14M5 12h14',
+  refresh:'M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 15-1l.4 3M4 13l.4 3a8 8 0 0 0 15-1',
+  next:'m9 6 6 6-6 6'
+}
+function icon(name){
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  const path=document.createElementNS(ns,'path')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  path.setAttribute('d',outlines[name])
+  svg.append(path)
+  return svg
+}
+for(const id of ['checks','runs','policy','analytics','audit','new','refresh']){
+  $(id).prepend(icon(id))
+}
+$('approval-title').prepend(icon('audit'))
 function node(tag,text,cls=''){
   const el=document.createElement(tag)
   el.textContent=text
@@ -34,7 +63,7 @@ async function refresh(){
   $('repo').replaceChildren(...(state.repos||[state.repo]).map(n=>new Option(n,n)))
   $('repo').value=selected
   $('approval').textContent=state.approval?'Low risk only':'Manual approval'
-  $('status').replaceChildren(node('p',state.github?'GitHub token set':'GitHub token missing'),node('p',state.model?'Model key set':'Model key missing'))
+  $('status').replaceChildren(node('p',state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
   $('message').textContent=''
   render()
 }
@@ -83,8 +112,9 @@ function render(){
       if($('type').value && $('type').value!==(['ai','plugin'].includes(c.kind)?c.kind:'other'))continue
       const row=node('button','','item'),text=node('span','')
       text.append(node('b',c.name),node('p',(inherited(c)?'Organization · ':'')+labels[c.kind]+' · Revision '+c.revision))
-      row.append(node('span',{plugin:'↗',path:'./',added:'+',lines:'#',ai:'✧'}[c.kind],'icon '+c.kind),text,
-        node('span',c.enabled?'Enabled':'Disabled','badge'+(c.enabled?'':' off')),node('span','›'))
+      const symbol=node('span','','icon '+c.kind)
+      symbol.append(icon(c.kind))
+      row.append(symbol,text,node('span',c.enabled?'Enabled':'Disabled','badge'+(c.enabled?'':' off')),icon('next'))
       row.onclick=()=>edit(c)
       list.append(row)
     }
@@ -241,3 +271,9 @@ function renderTools(){
     }),results)
   request('policy').then(p=>draft.value=JSON.stringify(p,null,2)).catch(err=>$('message').textContent=err.message)
 }
+const mobileNav=$('mobile-nav')
+for(const button of document.querySelectorAll('nav button')){
+  mobileNav.append(new Option(button.textContent,button.id))
+  button.addEventListener('click',()=>mobileNav.value=button.id)
+}
+mobileNav.onchange=()=>$(mobileNav.value).click()

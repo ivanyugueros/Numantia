@@ -1,26 +1,37 @@
-# Keep It Safe
+<p align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="Keep It Safe — self-hosted pull request reviews">
+</p>
 
-[Governance guide](GOVERNANCE.md) · [MIT licensed](LICENSE) · [Deployment guide](deploy/README.md) · [Check schema](schemas/check-v1.json)
+<p align="center">
+  <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml"><img alt="Build and test status" src="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml/badge.svg?branch=main"></a>
+  <a href="go.mod"><img alt="Go 1.23 or newer" src="https://img.shields.io/badge/Go-1.23%2B-087e97?logo=go&amp;logoColor=white"></a>
+  <a href="deploy/README.md"><img alt="Docker and Kubernetes" src="https://img.shields.io/badge/Docker-Kubernetes-315fc2?logo=docker&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-147655"></a>
+</p>
 
-Run deterministic guardrails and optional AI checks against GitHub pull requests. Create policies in the web console, trigger reviews from CI, and see every enabled check in one commit-specific GitHub review.
+<p align="center">
+  <a href="#start-the-web-console"><strong>Quick start</strong></a> ·
+  <a href="deploy/README.md">Deploy</a> ·
+  <a href="GOVERNANCE.md">Manage policies</a> ·
+  <a href="schemas/check-v1.json">JSON Schema</a> ·
+  <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml">Download builds</a>
+</p>
 
-```text
-GitHub Actions / CircleCI / other CI  ── PR number + head SHA ──▶ Go service
-Browser  ── versioned policies ─────────────────────────────────▶     │
-                    GitHub review ◀── results and decision ─────────┤
-                    OpenAI API    ◀── patches for enabled AI rules ─┘
-```
+**Keep It Safe** reviews GitHub pull requests on your infrastructure. Define rules in a dashboard or Git, add optional AI checks, and get one review showing what passed, what was flagged, and why.
 
-The service reads the PR from GitHub. It never checks out or executes submitted code. Keep builds, tests and arbitrary commands in isolated CI jobs. One installation can manage multiple GitHub repositories with separate credentials, inherited organization rules and independent review histories.
+![Keep It Safe dashboard showing four checks and manual approval for an example repository](docs/assets/dashboard.png)
 
 ## What you can do
 
-- Manage multiple repositories from one console and inherit organization rules with expiring exceptions.
-- Review versioned policies in Git, simulate drafts against historical PRs and configure risk weights for components and owners.
-- Add language-independent HTTPS checks with the [Go SDK](sdk/plugin.go) or [Python example](examples/plugin.py).
-- Rate AI flags, compare repeat verdicts and model changes, inspect risk history and export a compliance report.
+| | Capability | Example |
+|:--:|:--|:--|
+| <img src="docs/assets/rules.svg" alt="" width="32"> | **Deterministic checks** | Flag protected paths, large diffs or debug statements before merge. |
+| <img src="docs/assets/spark.svg" alt="" width="32"> | **AI review** | Ask a model to identify regressions, rate its findings and compare repeat verdicts. |
+| <img src="docs/assets/policy.svg" alt="" width="32"> | **Policy as code** | Share rules across repositories and test a draft against closed PRs. |
+| <img src="docs/assets/risk.svg" alt="" width="32"> | **Risk scoring** | Weight ownership and file changes. Opt in to automatic approval for small documentation edits. |
+| <img src="docs/assets/plugin.svg" alt="" width="32"> | **Custom plugins** | Add your own HTTPS check with the [Go SDK](sdk/plugin.go) or [Python example](examples/plugin.py). |
 
-See the [operator guide](GOVERNANCE.md) for setup, API contracts and migration from PR Runner.
+See the [operator guide](GOVERNANCE.md) for rule inheritance, exceptions, compliance reporting and migration from PR Runner.
 
 ## Choose your environment
 
@@ -55,6 +66,8 @@ Open [the console](http://127.0.0.1:3000) and enter `ADMIN_TOKEN`. Select **New 
 For a native installation, use Go 1.23 or newer. Export the variables from your environment manager and run `go run . serve`. The process defaults to loopback port 3000 and `data/state.json`. Override with `LISTEN` and `STATE_FILE`.
 
 ## Connect CI
+
+GitHub Actions, CircleCI or any HTTPS client sends the PR number and head commit. Keep It Safe reads the patch from GitHub and posts a review against that commit. It never checks out or executes submitted code. Keep builds and tests in isolated CI jobs.
 
 Expose the service through an HTTPS reverse proxy reachable from your CI workers. Limit external access to POST /api/v1/run, keep the console on a private network, rate-limit requests and allow time for model calls. Configure `RUNNER_URL` as the HTTPS origin without a trailing slash and `RUN_TOKEN` as a masked CI secret. CI needs neither the GitHub bot token nor the OpenAI key.
 
