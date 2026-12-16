@@ -17,10 +17,11 @@ import (
 	"time"
 )
 
-//go:embed ui/*
+//go:embed ui/* docs/site
 var web embed.FS
 
 type State struct {
+	ApprovalBinding string
 	GitBaseline     map[string]int
 	PolicyBlob      string
 	PolicyDirectory string
@@ -35,12 +36,14 @@ type State struct {
 	Reports         []Report
 }
 type App struct {
-	inbox      *inbox
-	git        *gitStore
-	names      []string
-	org        []Check
-	exceptions []Exception
-	syncToken  string
+	shadowChecks []Check
+	pg           *pgStore
+	inbox        *inbox
+	git          *gitStore
+	names        []string
+	org          []Check
+	exceptions   []Exception
+	syncToken    string
 	Runner
 	admin, trigger, file string
 	busy                 sync.Mutex
@@ -49,6 +52,15 @@ type App struct {
 }
 
 func (a *App) load() error {
+	if a.pg != nil {
+		return a.withPostgresLock(func() error { return nil })
+	}
+	if err := a.loadDisk(); err != nil {
+		return err
+	}
+	return a.validateState()
+}
+func (a *App) loadDisk() error {
 	data, err := os.ReadFile(a.file)
 	if errors.Is(err, os.ErrNotExist) {
 		if err = json.Unmarshal(defaults, &a.state.History); err != nil {
@@ -59,6 +71,9 @@ func (a *App) load() error {
 	} else if err = json.Unmarshal(data, &a.state); err != nil {
 		return err
 	}
+	return nil
+}
+func (a *App) validateState() error {
 	if err := a.risk().validate(); err != nil {
 		return err
 	}
@@ -101,6 +116,13 @@ func (a *App) save(next State) error {
 	if err != nil {
 		return err
 	}
+	if a.pg != nil {
+		if err = a.postgresSave(data); err != nil {
+			return err
+		}
+		a.state = next
+		return nil
+	}
 	if err = os.MkdirAll(filepath.Dir(a.file), 0700); err != nil {
 		return err
 	}
@@ -127,6 +149,20 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid access token", 401)
 		return
 	}
+	if a.pg == nil && r.Method == "GET" {
+		a.dispatch(w, r, admin)
+		return
+	}
+	if !a.busy.TryLock() {
+		http.Error(w, "Review in progress, retry shortly", 409)
+		return
+	}
+	defer a.busy.Unlock()
+	if err := a.withPostgresLock(func() error { a.dispatch(w, r, admin); return nil }); err != nil {
+		http.Error(w, "Storage unavailable", 503)
+	}
+}
+func (a *App) dispatch(w http.ResponseWriter, r *http.Request, admin bool) {
 	if admin && r.Method == "POST" && r.URL.Path == "/api/v1/github/verify" && a.appAuth != nil {
 		if _, err := a.credential(true); err != nil {
 			http.Error(w, err.Error(), 502)
@@ -142,7 +178,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mu.RLock()
 		defer a.mu.RUnlock()
-		send(w, map[string]any{"webhook": a.inbox != nil, "checkRuns": a.checkRuns, "git": a.git, "repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
+		send(w, map[string]any{"forge": os.Getenv("FORGE_PROVIDER"), "shadowChecks": a.shadowChecks, "webhook": a.inbox != nil, "checkRuns": a.checkRuns, "git": a.git, "repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/policy" {
@@ -155,16 +191,19 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", 405)
 		return
 	}
+	if r.URL.Path == "/api/v1/suggest" {
+		a.suggest(w, r)
+		return
+	}
+	if r.URL.Path == "/api/v1/simulate" && os.Getenv("FORGE_PROVIDER") != "" {
+		http.Error(w, "Simulation requires GitHub", 400)
+		return
+	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
 	if err != nil {
 		http.Error(w, "Request too large", 413)
 		return
 	}
-	if !a.busy.TryLock() {
-		http.Error(w, "Review in progress, retry shortly", 409)
-		return
-	}
-	defer a.busy.Unlock()
 	next := a.state
 	switch r.URL.Path {
 	case "/api/v1/rego/validate":
@@ -256,6 +295,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 }
 func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
+	docs, _ := fs.Sub(web, "docs/site")
+	mux.Handle("/docs/", http.StripPrefix("/docs/", http.FileServer(http.FS(docs))))
 	assets, _ := fs.Sub(web, "ui")
 	mux.Handle("/", http.FileServer(http.FS(assets)))
 	mux.HandleFunc("/api/", a.api)
@@ -283,10 +324,11 @@ func env(name, fallback string) string {
 }
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 func serve() error {
-	service, err := newService()
+	service, closeHandler, err := runtimeHandler()
 	if err != nil {
 		return err
 	}
+	defer closeHandler()
 	addr := env("LISTEN", "127.0.0.1:3000")
 	fmt.Println("Numantia listening on", addr)
 	server := http.Server{Addr: addr, Handler: service, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}

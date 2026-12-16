@@ -1,0 +1,1 @@
+{"apiVersion":"v1","id":"engineering-baseline","version":"1.0.0","name":"Engineering baseline","description":"Review unusually large changes.","checks":[{"apiVersion":"v1","id":"pack-engineering-size","revision":1,"name":"Change size","kind":"lines","enabled":false,"rule":"200"}]}

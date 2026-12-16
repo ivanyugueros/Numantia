@@ -1,3 +1,7 @@
+{{- if and (gt (int .Values.replicas) 1) (not .Values.postgres) }}
+{{- fail "Multiple replicas require postgres=true and DATABASE_URL in existingSecret" }}
+{{- end }}
+{{- if not .Values.postgres }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -13,12 +17,13 @@ spec:
     requests:
       storage: {{ .Values.storage | quote }}
 ---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Release.Name }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicas }}
   strategy:
     type: Recreate
   selector:
@@ -44,6 +49,15 @@ spec:
             - secretRef:
                 name: {{ required "existingSecret is required" .Values.existingSecret | quote }}
           env:
+            {{- if .Values.postgres }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: DATABASE_URL
+            - name: NUMANTIA_REQUIRE_POSTGRES
+              value: "true"
+            {{- end }}
             - name: LISTEN
               value: ":3000"
             - name: STATE_FILE
@@ -85,8 +99,12 @@ spec:
             defaultMode: 0440
         {{- end }}
         - name: state
+          {{- if .Values.postgres }}
+          emptyDir: {}
+          {{- else }}
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-data
+          {{- end }}
 ---
 apiVersion: v1
 kind: Service

@@ -224,3 +224,25 @@ Scope and sequencing may change as we learn from deployments.
 | **v0.5.0 · AI review quality** | Support more providers and local models, use repository context, suggest policies and track false positives. Set cost and token limits and test rules in shadow mode without affecting approvals. |
 | **v0.6.0 · Community and integrations** | Publish versioned policy packs, a community policy registry, a plugin marketplace and a documentation site. Extend reviews to GitLab and Bitbucket. |
 | **v1.0.0 · Stable release** | Deliver a production-ready release with stable policy and integration interfaces. |
+
+### Try the 1.0 development preview
+
+Build this checkout with `docker build -t numantia:preview .`. To start with a fresh, isolated volume, create a private `deploy/.env` from [.env.example](.env.example), supply distinct random admin and run tokens and configure a test repository. Run the following from the repository root.
+
+```sh
+NUMANTIA_IMAGE=numantia:preview docker compose -p numantia-preview \
+  -f deploy/compose.image.yaml --env-file deploy/.env up -d
+```
+
+Open [the dashboard](http://127.0.0.1:3000/) or browse [the included catalog](http://127.0.0.1:3000/docs/). Leave automatic approval off for initial trials. The public v0.3.1 image predates these features.
+
+| Capability | Preview behavior |
+| --- | --- |
+| [OIDC and roles](deploy/identity.md) · [Policy approvals](deploy/approval.md) | Viewer, editor and administrator sessions. Optional independent approval of Git-backed changes. |
+| [Shared storage](deploy/postgres.md) · [Telemetry](deploy/telemetry.md) | PostgreSQL coordination, durable webhook queue, Prometheus and OTLP. Single-process OIDC sessions. |
+| [Model configuration](deploy/ai.md) | Responses and compatible Chat Completions, operator context, budget estimates, disabled suggestions and shadow findings. |
+| [Pack and plugin catalog](deploy/catalog.md) | Self-hosted site, versioned starter policies and a reference plugin. Operators control installation. |
+| [GitLab and Bitbucket](deploy/forges.md) | CI-triggered comments on supported text modifications. Automatic approval remains GitHub-only. |
+| [Release verification](deploy/supply-chain.md) | Signing, provenance and SBOM workflow awaiting a live release rehearsal. |
+
+See the [compatibility and release checklist](docs/readiness.md) for what still needs verification before a 1.0 tag.

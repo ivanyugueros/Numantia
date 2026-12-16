@@ -25,6 +25,12 @@ type gitStore struct {
 
 func (a *App) configureGit() error {
 	mode := env("POLICY_MODE", "local")
+	if flag := os.Getenv("POLICY_REQUIRE_APPROVAL"); flag != "" && flag != "true" && flag != "false" {
+		return errors.New("POLICY_REQUIRE_APPROVAL must be true or false")
+	}
+	if mode == "local" && os.Getenv("POLICY_REQUIRE_APPROVAL") == "true" {
+		return errors.New("mandatory approval requires GitOps")
+	}
 	if mode == "local" {
 		return nil
 	}
@@ -134,8 +140,11 @@ func (a *App) syncGit() (head string, err error) {
 		return "", errors.New("expected a regular policy file under 1 MiB")
 	}
 	dir, _, _ := strings.Cut(g.Path, "/")
-	if file.SHA == a.state.PolicyBlob && a.state.PolicyDirectory == dir {
+	if file.SHA == a.state.PolicyBlob && a.state.PolicyDirectory == dir && a.state.ApprovalBinding == a.approvalBinding() {
 		return head, nil
+	}
+	if err := a.verifyPolicyApproval(head); err != nil {
+		return "", err
 	}
 	data, err := base64.StdEncoding.DecodeString(file.Content)
 	if err != nil {
@@ -182,6 +191,7 @@ func (a *App) syncGit() (head string, err error) {
 	}
 	next.PolicyDirectory = dir
 	next.PolicyBlob = file.SHA
+	next.ApprovalBinding = a.approvalBinding()
 	next.Risk = &p.Risk
 	next.log("git", "sync", g.Repository+"@"+head+" "+g.Path)
 	a.mu.Lock()
@@ -192,7 +202,7 @@ func (a *App) syncGit() (head string, err error) {
 func (a *App) refreshGit() {
 	for {
 		if a.busy.TryLock() {
-			_, _ = a.syncGit()
+			_ = a.withPostgresLock(func() error { _, err := a.syncGit(); return err })
 			a.busy.Unlock()
 		}
 		time.Sleep(time.Minute)
