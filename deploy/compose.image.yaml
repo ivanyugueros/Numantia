@@ -1,6 +1,6 @@
 services:
   runner:
-    image: ${KEEP_IT_SAFE_IMAGE:-ghcr.io/ivanyugueros/keep-it-safe:v0.1.0}
+    image: ${KEEP_IT_SAFE_IMAGE:-ghcr.io/ivanyugueros/keep-it-safe:v0.2.0}
     ports:
       - "127.0.0.1:3000:3000"
     env_file: .env

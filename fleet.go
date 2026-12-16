@@ -172,6 +172,9 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 			a.Branch = "main"
 		}
 		a.Approve = pr.Approve
+		if err := a.configureGit(); err != nil {
+			return nil, err
+		}
 		a.org = orgs[strings.ToLower(strings.Split(a.Repo, "/")[0])]
 		for _, ex := range pr.Exceptions {
 			found := false

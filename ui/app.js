@@ -86,6 +86,12 @@ async function refresh(){
   $('repo').value=selected
   $('approval').textContent=state.approval?'Low risk only':'Manual approval'
   $('status').replaceChildren(node('p',state.installURL?'GitHub App configured':state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
+  if(state.git){
+    const g=state.git
+    $('status').append(node('hr',''),node('small',g.Mode==='central'?'CENTRAL GITOPS':'GITOPS'),
+      node('p',g.Repository+' · '+g.Branch),node('code',g.Path),node('p',g.Status),
+      action('Sync now',async()=>{await request('git/sync',{});await refresh()}))
+  }else $('status').append(node('p','Local policy storage'))
   if(state.installURL)appControls($('status'),state.installURL)
   $('message').textContent=''
   render()
@@ -159,7 +165,7 @@ function edit(c){
   $('kind').value=c?.kind||'path'
   $('kind').onchange()
   revision=(c?.revision||0)+1
-  $('save').textContent='Save revision '+revision
+  $('save').textContent=state.git?'Open policy PR':'Save revision '+revision
   $('history').hidden=!c
   $('history').open=false
   $('history').querySelector('pre').textContent=JSON.stringify((locked?state.org:state.history).filter(h=>h.id===c?.id),null,2)
@@ -228,11 +234,12 @@ $('editor').onsubmit=async e=>{
   e.preventDefault()
   $('save').disabled=true
   try{
-    await request('checks',{apiVersion:'v1',id:$('identifier').value,revision,name:$('name').value,
+    const saved=await request('checks',{apiVersion:'v1',id:$('identifier').value,revision,name:$('name').value,
       kind:$('kind').value,rule:$('rule').value,enabled:$('enabled').checked})
     document.querySelector('dialog').close()
     $('search').value=$('type').value=''
-    $('refresh').click()
+    await refresh()
+    if(saved.pullRequest)showProposal(saved.pullRequest)
   }catch(err){$('editor').querySelector('.error').textContent=err.message}
   finally{$('save').disabled=false}
 }
@@ -315,9 +322,9 @@ function renderTools(){
   const read=()=>JSON.parse(draft.value)
   target.append(node('h2','Policy JSON'),node('p','Increment the revision of each changed check. Disable checks instead of removing them.'),draft,
     action('Download policy',()=>download('policy.json',read())),
-    action('Apply policy',async()=>{
-      await request('policy',read())
-      if(repo===selected){await refresh();$('message').textContent='Policy saved.'}
+    action(state.git?'Open policy PR':'Apply policy',async()=>{
+      const saved=await request('policy',read())
+      if(repo===selected){await refresh();if(saved.pullRequest)showProposal(saved.pullRequest);else $('message').textContent='Policy saved.'}
     }),node('hr',''),node('h2','Historical simulation'),
     node('p','Enter up to 10 pull request numbers. Runs enabled AI and plugins without posting a review or changing approval history.'),numbers,
     action('Simulate draft',async()=>{
@@ -365,4 +372,12 @@ $('finish').onclick=()=>{
   $('ciSecret').value=''
   URL.revokeObjectURL($('download').href)
   refresh().catch(()=>location.reload())
+}
+
+function showProposal(url){
+  const link=node('a','View pull request ↗')
+  link.href=url
+  link.target='_blank'
+  link.rel='noopener noreferrer'
+  $('message').replaceChildren('Policy pending review. ',link)
 }

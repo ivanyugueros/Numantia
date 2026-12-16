@@ -88,6 +88,14 @@ func (a *App) manage(w http.ResponseWriter, r *http.Request, data []byte) {
 			bad(err)
 			return
 		}
+		if a.git != nil {
+			if !authorized(r, a.admin) {
+				http.Error(w, "Use the protected Git branch to deploy policies", 403)
+				return
+			}
+			a.propose(w, p)
+			return
+		}
 		changes, err := a.validatePolicy(p)
 		if err != nil {
 			bad(err)
@@ -102,6 +110,7 @@ func (a *App) manage(w http.ResponseWriter, r *http.Request, data []byte) {
 			http.Error(w, "Stale policy. Export the latest snapshot.", 409)
 			return
 		}
+		next.PolicyBlob = ""
 		next.History = append(next.History, changes...)
 		next.Risk = &p.Risk
 		actor := "admin"

@@ -58,7 +58,7 @@ jobs:
             docker save "keep-it-safe:$IMAGE_TAG-$arch" | gzip -1 > "images/keep-it-safe-linux-$arch.tar.gz"
           done
           echo '[{"name":"smoke","output":"ok","exact":"ok"}]' | docker run --rm -i --network none "keep-it-safe:$IMAGE_TAG-amd64" eval
-          sed "s|keep-it-safe:v0.1.0|keep-it-safe:$IMAGE_TAG|" deploy/compose.image.yaml > images/compose.yaml
+          sed "s|keep-it-safe:v0.2.0|keep-it-safe:$IMAGE_TAG|" deploy/compose.image.yaml > images/compose.yaml
           (cd images && sha256sum *.tar.gz compose.yaml > SHA256SUMS)
       - if: github.ref_type == 'tag'
         id: upload

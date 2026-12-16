@@ -21,6 +21,10 @@
 
 ![Keep It Safe dashboard showing four checks and manual approval for an example repository](docs/assets/dashboard.png)
 
+## Review dashboard changes in Git
+
+Choose **local**, **per-repository GitOps** or **centralized GitOps**. In Git modes, dashboard edits open pull requests with simulation results. The runner activates policies from the protected branch after merge. [Configure policy storage and approval rules](deploy/gitops.md).
+
 ## Policy decisions with Open Policy Agent
 
 Keep It Safe embeds [OPA](https://www.openpolicyagent.org/) in the Go binary. AI and plugins provide evidence. A [Rego v1 policy](policies/gate.rego) decides whether to block, request human review or approve. Existing JSON checks work without migration. No separate OPA server is required.
@@ -61,19 +65,19 @@ export ADMIN_TOKEN="$(openssl rand -hex 32)"
 docker run -d --name keep-it-safe --restart unless-stopped \
   -p 127.0.0.1:3000:3000 -v keep-it-safe-data:/data \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e ADMIN_TOKEN ghcr.io/ivanyugueros/keep-it-safe:v0.1.0
+  -e ADMIN_TOKEN ghcr.io/ivanyugueros/keep-it-safe:v0.2.0
 ```
 
 Open [the console](http://127.0.0.1:3000). Use `printf '%s\n' "$ADMIN_TOKEN"` in a private terminal to get your sign-in token and store it in a password manager. Enter your repository and branch, save the CI token, then [connect CI](#connect-ci). For live reviews, configure a [GitHub App](deploy/github-app.md) or pass a dedicated bot token with `-e GITHUB_TOKEN` when creating the container. To enable AI checks, also pass `-e OPENAI_API_KEY` from your environment.
 
 ### Docker Compose and offline installs
 
-Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.1.0) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
+Download [the public release](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.2.0) without a registry account. In an empty directory on Linux with Docker Compose, curl and OpenSSL, run the following. Choose `arm64` for ARM servers and Apple Silicon.
 
 ```sh
 set -eu
 arch=amd64
-url=https://github.com/ivanyugueros/pr-runner/releases/download/v0.1.0
+url=https://github.com/ivanyugueros/pr-runner/releases/download/v0.2.0
 archive=keep-it-safe-linux-$arch.tar.gz
 for file in "$archive" SHA256SUMS compose.yaml; do
   curl -fsSLO "$url/$file"
@@ -81,7 +85,7 @@ done
 sha256sum --check --ignore-missing SHA256SUMS
 docker load -i "$archive"
 umask 077
-printf 'ADMIN_TOKEN=%s\nKEEP_IT_SAFE_IMAGE=keep-it-safe:v0.1.0-%s\n' "$(openssl rand -hex 32)" "$arch" > .env
+printf 'ADMIN_TOKEN=%s\nKEEP_IT_SAFE_IMAGE=keep-it-safe:v0.2.0-%s\n' "$(openssl rand -hex 32)" "$arch" > .env
 docker compose up -d
 ```
 
@@ -89,7 +93,7 @@ Open [the console](http://127.0.0.1:3000), sign in with the admin token from `.e
 
 To post reviews, [connect a GitHub App](deploy/github-app.md) or add a dedicated `GITHUB_TOKEN` to `.env` and run `docker compose up -d` again. [Connect CI](#connect-ci) over HTTPS. Localhost is only reachable on your own machine. Automatic approval and AI checks are opt-in.
 
-**Registry users** can set `KEEP_IT_SAFE_IMAGE=ghcr.io/ivanyugueros/keep-it-safe:v0.1.0` to pull directly. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
+**Registry users** can set `KEEP_IT_SAFE_IMAGE=ghcr.io/ivanyugueros/keep-it-safe:v0.2.0` to pull directly. The [publish workflow](.github/workflows/image.yml) builds Linux amd64 and arm64 for main (`latest`), release tags and commit SHAs. Pin a digest for production. Release archives also work offline after download.
 
 ### Build from source
 

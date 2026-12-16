@@ -91,7 +91,7 @@ func newService() (http.Handler, error) {
 			return
 		}
 		cfg := firstRun{input.Repo, input.Branch, rand.Text()}
-		h, err := startFleet(&cfg)
+		f, err := configuredFleet(&cfg)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
@@ -100,7 +100,7 @@ func newService() (http.Handler, error) {
 			http.Error(w, "Could not save setup to the data volume", 500)
 			return
 		}
-		live = h
+		live = f.start()
 		send(w, map[string]string{"runToken": cfg.RunToken, "workflow": workflow})
 	}), nil
 }
@@ -110,7 +110,15 @@ func startFleet(cfg *firstRun) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return f.handler(), nil
+	return f.start(), nil
+}
+func (f *Fleet) start() http.Handler {
+	for _, a := range f.apps {
+		if a.git != nil {
+			go a.refreshGit()
+		}
+	}
+	return f.handler()
 }
 
 func saveSetup(file string, cfg firstRun) error {

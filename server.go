@@ -21,6 +21,8 @@ import (
 var web embed.FS
 
 type State struct {
+	GitBaseline    map[string]int
+	PolicyBlob     string
 	Repository     string
 	GovernanceHash string
 	Risk           *RiskPolicy
@@ -32,6 +34,7 @@ type State struct {
 	Reports        []Report
 }
 type App struct {
+	git        *gitStore
 	names      []string
 	org        []Check
 	exceptions []Exception
@@ -79,6 +82,9 @@ func (a *App) load() error {
 		b, _ := json.Marshal(c)
 		if _, err := parseCheck(b); err != nil {
 			return err
+		}
+		if revisions[c.ID] == 0 && a.state.GitBaseline[c.ID] > 0 {
+			revisions[c.ID] = a.state.GitBaseline[c.ID] - 1
 		}
 		revisions[c.ID]++
 		if revisions[c.ID] != c.Revision {
@@ -134,7 +140,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mu.RLock()
 		defer a.mu.RUnlock()
-		send(w, map[string]any{"repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
+		send(w, map[string]any{"git": a.git, "repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/policy" {
@@ -173,6 +179,16 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/policy", "/api/v1/simulate", "/api/v1/feedback":
 		a.manage(w, r, data)
 		return
+	case "/api/v1/git/sync":
+		if a.git == nil {
+			http.Error(w, "Local mode", 400)
+			return
+		}
+		if _, err := a.syncGit(); err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		send(w, map[string]bool{"synced": true})
 	case "/api/v1/checks":
 		c, err := parseCheck(data)
 		if err != nil {
@@ -193,6 +209,13 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Revision conflict. Refresh the check list.", 409)
 			return
 		}
+		if a.git != nil {
+			p := a.policy()
+			p.Checks = latest(append(p.Checks, c))
+			a.propose(w, p)
+			return
+		}
+		next.PolicyBlob = ""
 		next.History = append(next.History, c)
 		next.log("admin", "check", c.ID+" r"+fmt.Sprint(c.Revision))
 		a.mu.Lock()
@@ -210,6 +233,13 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(data, &input) != nil || input.Number < 1 || !shaPattern.MatchString(input.SHA) {
 			http.Error(w, "Provide a PR number and 40-character head SHA", 400)
 			return
+		}
+		if a.git != nil {
+			if _, err := a.syncGit(); err != nil || a.state.PolicyBlob == "" {
+				http.Error(w, "Git policy unavailable. Check synchronization in the dashboard.", 503)
+				return
+			}
+			next = a.state
 		}
 		rep, err := a.reviewPR(input.Number, input.SHA, a.effective(next.History), a.risk(), false)
 		if err != nil {
