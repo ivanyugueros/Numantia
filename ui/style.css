@@ -109,3 +109,4 @@ dialog.rego-editor{width:min(720px,94%);max-height:94vh}
 #compile-result{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;margin-top:8px}
 #rego-tools{margin-top:12px}
 .icon.rego{background:#e2eefc;color:#2156a2}
+#wizard{width:min(540px,96%);margin:7vh auto;padding:32px;overflow-wrap:anywhere}#wizard input{width:100%}#wizard label{display:block;margin:16px 0}#wizard a,#status a{display:inline-block;margin:12px 0}

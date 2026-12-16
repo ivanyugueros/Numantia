@@ -119,10 +119,22 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid access token", 401)
 		return
 	}
+	if admin && r.Method == "POST" && r.URL.Path == "/api/v1/github/verify" && a.appAuth != nil {
+		if _, err := a.credential(true); err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		send(w, map[string]bool{"verified": true})
+		return
+	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/state" {
+		install := ""
+		if a.appAuth != nil {
+			install = a.appAuth.installURL
+		}
 		a.mu.RLock()
 		defer a.mu.RUnlock()
-		send(w, map[string]any{"repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "github": a.Token != "", "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
+		send(w, map[string]any{"repo": a.Repo, "repos": a.names, "org": a.org, "exceptions": a.exceptions, "risk": a.risk(), "metrics": metrics(a.state), "audit": a.state.Audit, "labels": a.state.Labels, "approval": a.Approve, "model": a.Key != "", "installURL": install, "github": a.Token != "" || a.appAuth != nil, "checks": a.effective(a.state.History), "history": a.state.History, "reports": a.state.Reports})
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/policy" {
@@ -254,13 +266,13 @@ func env(name, fallback string) string {
 }
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 func serve() error {
-	fleet, err := newFleet()
+	service, err := newService()
 	if err != nil {
 		return err
 	}
 	addr := env("LISTEN", "127.0.0.1:3000")
 	fmt.Println("Keep It Safe listening on", addr)
-	server := http.Server{Addr: addr, Handler: fleet.handler(), ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}
+	server := http.Server{Addr: addr, Handler: service, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}
 	return server.ListenAndServe()
 }
 

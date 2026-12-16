@@ -60,7 +60,8 @@ func secret(name string) (string, error) {
 	}
 	return os.Getenv(name), nil
 }
-func newFleet() (*Fleet, error) {
+func newFleet() (*Fleet, error) { return configuredFleet(nil) }
+func configuredFleet(setup *firstRun) (*Fleet, error) {
 	admin := os.Getenv("ADMIN_TOKEN")
 	if len(admin) < 24 {
 		return nil, errors.New("set ADMIN_TOKEN with at least 24 characters")
@@ -71,6 +72,10 @@ func newFleet() (*Fleet, error) {
 		}
 	}
 	cfg := Installation{Version: "v1", Repositories: []Project{{Repo: os.Getenv("REPOSITORY"), RunEnv: "RUN_TOKEN", Branch: os.Getenv("BASE_BRANCH"), Approve: strings.EqualFold(os.Getenv("AUTO_APPROVE"), "true")}}}
+	if setup != nil {
+		cfg.Repositories[0].Repo = setup.Repo
+		cfg.Repositories[0].Branch = setup.Branch
+	}
 	path := os.Getenv("INSTALLATION_FILE")
 	if path != "" {
 		data, err := os.ReadFile(path)
@@ -118,7 +123,12 @@ func newFleet() (*Fleet, error) {
 			return nil, fmt.Errorf("invalid or duplicate repository %q", pr.Repo)
 		}
 		seen[strings.ToLower(pr.Repo)] = true
-		run, err := secret(pr.RunEnv)
+		var run string
+		if setup != nil {
+			run = setup.RunToken
+		} else {
+			run, err = secret(pr.RunEnv)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -134,6 +144,11 @@ func newFleet() (*Fleet, error) {
 		a.Token = os.Getenv("GITHUB_TOKEN")
 		if pr.GitEnv != "" {
 			a.Token, err = secret(pr.GitEnv)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			a.appAuth, err = loadCredential()
 			if err != nil {
 				return nil, err
 			}

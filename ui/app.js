@@ -57,6 +57,26 @@ async function refresh(){
   const id=++generation
   const data=await request('state')
   if(id!==generation)return
+  if(data.setup){
+    $('login').hidden=true
+    $('logout').hidden=$('wizard').hidden=false
+    $('provider').textContent=data.installURL?'Install the configured GitHub App in the next step.':data.github?'GitHub token set.':'Reviews need a server-side GitHub App or GITHUB_TOKEN. You can configure these later.'
+    $('onboard').onsubmit=async e=>{
+      e.preventDefault()
+      const submit=e.target.querySelector('button')
+      submit.disabled=true
+      try{
+        const result=await request('setup',{repo:$('project').value.trim(),branch:$('base').value.trim()})
+        $('ciSecret').value=result.runToken
+        $('download').href=URL.createObjectURL(new Blob([result.workflow],{type:'text/yaml'}))
+        $('onboard').hidden=true
+        $('connect').hidden=false
+        if(data.installURL)appControls($('appLink'),data.installURL)
+      }catch(err){e.target.querySelector('.error').textContent=err.message;submit.disabled=false}
+    }
+    return
+  }
+  $('wizard').hidden=true
   state=data
   $('workspace').hidden=$('logout').hidden=false
   $('login').hidden=true
@@ -65,7 +85,8 @@ async function refresh(){
   $('repo').replaceChildren(...(state.repos||[state.repo]).map(n=>new Option(n,n)))
   $('repo').value=selected
   $('approval').textContent=state.approval?'Low risk only':'Manual approval'
-  $('status').replaceChildren(node('p',state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
+  $('status').replaceChildren(node('p',state.installURL?'GitHub App configured':state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
+  if(state.installURL)appControls($('status'),state.installURL)
   $('message').textContent=''
   render()
 }
@@ -318,3 +339,30 @@ for(const button of document.querySelectorAll('nav button')){
   button.addEventListener('click',()=>mobileNav.value=button.id)
 }
 mobileNav.onchange=()=>$(mobileNav.value).click()
+
+function appControls(container,url){
+  const link=node('a','Install GitHub App ↗')
+  link.href=url
+  link.target='_blank'
+  link.rel='noopener noreferrer'
+  const verify=node('button','Verify installation')
+  const result=node('p','')
+  result.setAttribute('role','status')
+  verify.onclick=async()=>{
+    verify.disabled=true
+    try{await request('github/verify',{});result.textContent='Repository access verified.'}
+    catch(e){result.textContent=e.message}
+    finally{verify.disabled=false}
+  }
+  container.append(link,node('p','Select this repository on GitHub, then return here.'),verify,result)
+}
+$('reveal').onclick=()=>{
+  const show=$('ciSecret').type==='password'
+  $('ciSecret').type=show?'text':'password'
+  $('reveal').textContent=show?'Hide token':'Show token'
+}
+$('finish').onclick=()=>{
+  $('ciSecret').value=''
+  URL.revokeObjectURL($('download').href)
+  refresh().catch(()=>location.reload())
+}

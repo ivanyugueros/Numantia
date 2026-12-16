@@ -4,3 +4,8 @@ data
 pr-runner
 .env.*
 keep-it-safe
+*.pem
+*.key
+**/*.pem
+**/*.key
+images

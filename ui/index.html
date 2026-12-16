@@ -15,6 +15,27 @@
 <label>Admin token<input id="token" type="password" required autocomplete="current-password"></label>
 <button class="primary">Sign in</button><p class="error" role="alert"></p>
 </form>
+<section hidden id="wizard" class="panel">
+<form id="onboard">
+<small>STEP 1 OF 2 · REPOSITORY</small>
+<h1>Connect a repository</h1>
+<p>Choose the repository this volume will protect. You can edit checks before connecting GitHub.</p>
+<label>GitHub repository<input id="project" placeholder="owner/repository" required></label>
+<label>Base branch<input id="base" value="main" required maxlength="255"></label>
+<p id="provider"></p>
+<button class="primary">Save repository</button><p class="error" role="alert"></p>
+</form>
+<div hidden id="connect">
+<small>STEP 2 OF 2 · CONTINUOUS INTEGRATION</small>
+<h1>Set up reviews</h1>
+<div id="appLink"></div>
+<p>Add this one-time value as the Actions secret <b>RUN_TOKEN</b>. Store it securely before continuing.</p>
+<label>CI token<input readonly type="password" id="ciSecret"></label>
+<button id="reveal">Show token</button>
+<p>Set the Actions variable <b>RUNNER_URL</b> to the HTTPS address reachable from CI. Save the workflow as <code>.github/workflows/keep-it-safe.yml</code> on your default branch.</p>
+<a id="download" download="keep-it-safe.yml">Download GitHub workflow</a>
+<hr><button class="primary" id="finish">Open dashboard</button>
+</div></section>
 <section hidden id="workspace">
 <nav><select id="mobile-nav" aria-label="Section"></select><button class="active" id="checks">Checks</button><button id="runs">Run history</button><button id="policy">Policy & simulation</button><button id="analytics">Reliability</button><button id="audit">Governance</button><a href="/schemas/check-v1.json" target="_blank">JSON Schema</a></nav>
 <div class="row"><div><h1 id="heading"></h1><p id="subtitle"></p></div><button class="primary" id="new">New check</button></div>

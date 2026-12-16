@@ -39,6 +39,7 @@ type Report struct {
 type Runner struct {
 	Engine
 	Repo, Token, Branch string
+	appAuth             *appCredential
 	Approve             bool
 }
 
@@ -61,7 +62,11 @@ func (r Runner) github(path string, payload, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+r.Token)
+	token, err := r.credential(false)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	if _, ok := out.(*string); ok {
 		req.Header.Set("Accept", "application/vnd.github.diff")
@@ -167,7 +172,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	if rep.Model == "" {
 		rep.Model = "gpt-4.1-mini"
 	}
-	if r.Token == "" {
+	if r.Token == "" && r.appAuth == nil {
 		return rep, errors.New("GitHub token not configured")
 	}
 	if err := r.github(path, nil, &p); err != nil {
