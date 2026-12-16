@@ -13,6 +13,7 @@
   <a href="#start-the-web-console"><strong>Quick start</strong></a> ·
   <a href="deploy/README.md">Deploy</a> ·
   <a href="GOVERNANCE.md">Manage policies</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="schemas/check-v1.json">JSON Schema</a> ·
   <a href="https://github.com/ivanyugueros/pr-runner/actions/workflows/pr.yml">Download builds</a>
 </p>
@@ -193,3 +194,26 @@ go run . eval < evals/cases.json
 ```
 
 The standalone eval command tests recorded outputs with exact, required and forbidden text assertions. Replace the included examples with application outputs. The separate `go run . review < changes.diff` command provides a local free-text model review and does not post to GitHub.
+
+## Roadmap
+
+**Next up is v0.4.0**, focused on access control, reliability and release security. Our adoption goal is to get a first pull request reviewed within five minutes of installation.
+
+### Released
+
+| Version | What shipped |
+| --- | --- |
+| [v0.3.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.3.0) | GitHub App registration, signed webhooks, GitHub Checks with inline annotations, policy templates, Helm, Terraform, a GitHub Action and a CircleCI inline orb. |
+| [v0.2.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.2.0) | Dashboard edits can open policy PRs in each project or a central repository. The runner syncs policies after merge. |
+| [v0.1.0](https://github.com/ivanyugueros/pr-runner/releases/tag/v0.1.0) | Self-hosted Go runner, dashboard, deterministic and optional AI checks, OPA policies, Docker images and CI integrations. |
+
+### Planned milestones
+
+Scope and sequencing may change as we learn from deployments.
+
+| Milestone | Goals |
+| --- | --- |
+| **v0.4.0 · Governance and security** | Add OIDC single sign-on, role-based access and mandatory policy approvals. Support PostgreSQL, distributed workers and high availability. Add Prometheus metrics, OpenTelemetry, signed images, software bills of materials and build attestations. |
+| **v0.5.0 · AI review quality** | Support more providers and local models, use repository context, suggest policies and track false positives. Set cost and token limits and test rules in shadow mode without affecting approvals. |
+| **v0.6.0 · Community and integrations** | Publish versioned policy packs, a community policy registry, a plugin marketplace and a documentation site. Extend reviews to GitLab and Bitbucket. |
+| **v1.0.0 · Stable release** | Deliver a production-ready release with stable policy and integration interfaces. |
