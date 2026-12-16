@@ -28,6 +28,7 @@ type Pull struct {
 	Additions, Deletions int
 }
 type Report struct {
+	Shadow                             []Finding `json:",omitempty"`
 	Gate                               string
 	ID, Model, PolicyHash              string
 	Score                              int
@@ -206,6 +207,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 	}
 	err := r.github(path+"/files?per_page=100", nil, &files)
 	ok := err == nil && complete(p, files)
+	engine := r.Engine.forReview()
 	deterministic := false
 	var policies []Check
 	for _, c := range checks {
@@ -223,7 +225,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 		if ok && c.Kind == "plugin" {
 			status, detail = r.plugin(c, rep, files, simulate)
 		} else if ok {
-			status, detail = r.check(c, files, p.Additions+p.Deletions)
+			status, detail = engine.check(c, files, p.Additions+p.Deletions)
 		}
 		rep.Findings = append(rep.Findings, Finding{c.ID, c.Name, c.Kind, status, detail, c.Revision})
 	}
@@ -244,6 +246,7 @@ func (r *App) reviewPR(n int, expected string, checks []Check, risk RiskPolicy, 
 		}
 	}
 	rep.Gate = r.applyPolicies(&rep, p, files, policies, risk, ok, deterministic, verified, simulate)
+	r.runShadow(engine, &rep, p, files, risk, ok, deterministic, verified)
 	if rep.Gate != "block" && verified && rep.Score <= risk.MaxLow {
 		rep.Risk = "low"
 	}

@@ -1,4 +1,4 @@
-name: Publish container
+name: Publish Numantia
 on:
   push:
     branches: [main]
@@ -22,6 +22,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,21 +33,79 @@ jobs:
           go-version-file: go.mod
       - name: Verify source
         run: |
-          go test ./...
+          go test -race ./...
           go vet ./...
           go run . eval < evals/cases.json
       - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Choose image tags
+        id: meta
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/numantia"
-          tag=latest
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/numantia" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-            tag="$GITHUB_REF_NAME"
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
-          echo "IMAGE=$image" >> "$GITHUB_ENV"
-          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
-      - name: Build and verify Docker archives
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=Numantia
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+      - name: Sign published image by digest
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: Build SPDX release SBOM
+        if: github.ref_type == 'tag'
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          format: spdx-json
+          output-file: /tmp/numantia.spdx.json
+      - name: Verify published image
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+          cosign verify "$IMAGE:$TAG" \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+          docker pull --platform linux/amd64 "$IMAGE:$TAG"
+          echo '[{"name":"smoke","output":"ok","exact":"ok"}]' | docker run --rm -i --network none "$IMAGE:$TAG" eval
+      - name: Install Helm
+        if: github.ref_type == 'tag'
+        uses: azure/setup-helm@v4
+      - name: Build offline archives
+        if: github.ref_type == 'tag'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir images
@@ -53,52 +113,58 @@ jobs:
             docker buildx build --platform "linux/$arch" --load \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              -t "numantia:$IMAGE_TAG-$arch" .
-            test "$(docker image inspect "numantia:$IMAGE_TAG-$arch" --format '{{.Architecture}}')" = "$arch"
-            docker save "numantia:$IMAGE_TAG-$arch" | gzip -1 > "images/numantia-linux-$arch.tar.gz"
+              -t "numantia:$TAG-$arch" .
+            test "$(docker image inspect "numantia:$TAG-$arch" --format '{{.Architecture}}')" = "$arch"
+            docker save "numantia:$TAG-$arch" | gzip -1 > "images/numantia-linux-$arch.tar.gz"
           done
-          echo '[{"name":"smoke","output":"ok","exact":"ok"}]' | docker run --rm -i --network none "numantia:$IMAGE_TAG-amd64" eval
-          sed "s|numantia:v0.3.1|numantia:$IMAGE_TAG|" deploy/compose.image.yaml > images/compose.yaml
-          tar -czf images/numantia-0.3.1.tgz -C deploy/helm numantia
+          sed -E "s|numantia:v[0-9]+\.[0-9]+\.[0-9]+|numantia:$TAG|" deploy/compose.image.yaml > images/compose.yaml
+          sed -i -E "s|numantia:v[0-9]+\.[0-9]+\.[0-9]+|numantia:$TAG|" deploy/helm/numantia/values.yaml
+          helm package deploy/helm/numantia --version "${TAG#v}" --app-version "$TAG" --destination images
           cp integrations/orb.yml images/
-          (cd images && sha256sum *.tar.gz *.tgz compose.yaml orb.yml > SHA256SUMS)
+          cp /tmp/numantia.spdx.json images/numantia.spdx.json
+          (cd images && sha256sum *.tar.gz *.tgz compose.yaml orb.yml *.spdx.json > SHA256SUMS)
       - if: github.ref_type == 'tag'
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: docker-images
+          name: numantia-release-assets
           path: images/
           retention-days: 2
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish multi-platform manifest
-        run: |
-          docker buildx build --platform linux/amd64,linux/arm64 --push \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:sha-$GITHUB_SHA" .
-          docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG"
   release:
     needs: image
     if: always() && github.ref_type == 'tag' && needs.image.outputs.archives == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: docker-images
+          name: numantia-release-assets
           path: images
-      - name: Attach public Docker images
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+      - name: Verify release checksums and image provenance
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/numantia"
           cd images
           sha256sum -c SHA256SUMS
+          cosign verify "$image:$GITHUB_REF_NAME" \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+          gh attestation verify "oci://$image:$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: images/*
+      - name: Publish verifiable release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Numantia $GITHUB_REF_NAME" \
-            --notes "Download the Linux amd64 or arm64 Docker archive and verify SHA256SUMS. See the repository README for docker load and the setup wizard." \
-            SHA256SUMS compose.yaml orb.yml *.tgz *.tar.gz
+            --notes "Verify release asset checksums with sha256sum -c SHA256SUMS. The image has a signed build provenance attestation and SPDX SBOM. Verify with gh attestation verify oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/numantia:$GITHUB_REF_NAME --repo $GITHUB_REPOSITORY." \
+            images/SHA256SUMS images/compose.yaml images/orb.yml images/*.spdx.json images/*.tgz images/*.tar.gz

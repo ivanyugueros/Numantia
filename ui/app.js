@@ -8,7 +8,7 @@ const tips = {
   lines:'Maximum additions plus deletions, from 1 to 999999.',
   ai:'Describe when to flag a change. Enabling this sends file names and patches to the configured model endpoint. A missing key fails the check.'
 }
-let token, state, revision, tab="checks", selected="", generation=0
+let token, state, revision, tab="checks", selected="", generation=0, csrf="", role="admin"
 const outlines = {
   checks:'M4 5h16v14H4z M8 12l3 3 5-6',
   runs:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
@@ -47,7 +47,7 @@ function node(tag,text,cls=''){
 }
 async function request(path,body){
   const res=await fetch('/api/v1/'+path,{
-    method:body?'POST':'GET',headers:{'X-Repository':selected, Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    method:body?'POST':'GET',headers:{'X-Repository':selected, ...(token?{Authorization:'Bearer '+token}:{}), ...(csrf?{'X-CSRF-Token':csrf}:{}),'Content-Type':'application/json'},
     body:JSON.stringify(body)
   })
   if(!res.ok) throw Error(await res.text())
@@ -100,13 +100,17 @@ async function refresh(){
   $('wizard').hidden=true
   state=data
   $('workspace').hidden=$('logout').hidden=false
+  $('templates').hidden=role==='viewer'
+  $('suggestions').hidden=role==='viewer'
+  $('packs').hidden=role==='viewer'
+  $('workspace').dataset.role=role
   $('login').hidden=true
   selected=state.repo
   $('repo').hidden=false
   $('repo').replaceChildren(...(state.repos||[state.repo]).map(n=>new Option(n,n)))
   $('repo').value=selected
   $('approval').textContent=state.approval?'Low risk only':'Manual approval'
-  $('status').replaceChildren(node('p',state.installURL?'GitHub App configured':state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
+  $('status').replaceChildren(node('p',state.forge?state.forge+' · comments only':state.installURL?'GitHub App configured':state.github?'GitHub token set':'GitHub token missing',state.github?'ready':''),node('p',state.model?'Model key set':'Model key missing',state.model?'ready':''))
   if(state.webhook)$('status').append(node('p','Signed webhooks enabled','ready'))
   if(state.checkRuns)$('status').append(node('p','GitHub Checks enabled','ready'))
   if(state.git){
@@ -115,7 +119,7 @@ async function refresh(){
       node('p',g.Repository+' · '+g.Branch),node('code',g.Path),node('p',g.Status),
       action('Sync now',async()=>{await request('git/sync',{});await refresh()}))
   }else $('status').append(node('p','Local policy storage'))
-  if(state.installURL)appControls($('status'),state.installURL)
+  if(state.installURL&&role==='admin')appControls($('status'),state.installURL)
   $('message').textContent=''
   render()
 }
@@ -125,24 +129,24 @@ function render(){
   document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('active',el.id===tab))
   $('grid').hidden=extra
   $('tools').hidden=!extra
-  $('new').hidden=extra||viewingRuns
+  $('new').hidden=extra||viewingRuns||role==='viewer'
   if(extra){renderTools();return}
   const list=$('list')
   list.replaceChildren()
   $('checks').classList.toggle('active',!viewingRuns)
   $('runs').classList.toggle('active',viewingRuns)
-  $('new').hidden=viewingRuns
+  $('new').hidden=viewingRuns||role==='viewer'
   $('filters').style.display=viewingRuns?'none':'flex'
   $('heading').textContent=viewingRuns?'Run history':'Checks'
   if(viewingRuns){
-    $('subtitle').textContent='Last 100 reviews posted to GitHub'
+    $('subtitle').textContent='Last 100 reviews posted to '+(state.forge||'GitHub')
     for(const run of state.reports||[]){
       const row=node('details','')
       row.append(node('summary','#'+run.Number+' · '+run.Decision+' · '+run.Time),
         node('p',run.SHA+(run.Gate?' · OPA '+run.Gate:'')+' · '+run.Risk+' risk · '+(run.Score??'—')+'/100'),node('p',(run.Factors||[]).join(' · ')))
       for(const f of run.Findings){
         row.append(node('p',f.Status.toUpperCase()+' · '+f.Name+' r'+f.Revision+' — '+f.Detail))
-        if(run.ID&&f.Kind==='ai'&&f.Status==='flag'){
+        if(role!=='viewer'&&run.ID&&f.Kind==='ai'&&f.Status==='flag'){
           const select=node('select','')
           select.setAttribute('aria-label','Rate '+f.Name)
           select.append(new Option('Rate finding','unrated'),new Option('Valid','valid'),new Option('False positive','false-positive'))
@@ -154,10 +158,12 @@ function render(){
           row.append(select)
         }
       }
+      if(run.Shadow?.length){row.append(node('h3','Shadow findings · advisory only'));for(const f of run.Shadow)row.append(node('p',f.Status.toUpperCase()+' · '+f.Name+' — '+f.Detail))}
       list.append(row)
     }
   }else{
     const checks=state.checks||[]
+    for(const c of state.shadowChecks||[]){const row=node('div','','item');row.append(node('b',c.name),node('span','Shadow · advisory only','badge'));list.append(row)}
     $('subtitle').textContent=checks.filter(c=>c.enabled).length+' enabled · '+checks.length+' total · Schema v1'
     for(const c of checks){
       if(!(c.name+' '+c.id).toLowerCase().includes($('search').value.toLowerCase()))continue
@@ -175,10 +181,11 @@ function render(){
 }
 function inherited(c){return c&&(state.org||[]).some(x=>x.id===c.id)}
 function edit(c){
-  const locked=!!inherited(c)
+  const locked=role==='viewer'||!!inherited(c)
   for(const field of ['name','rule','kind','enabled'])$(field).disabled=locked
   $('save').hidden=locked
-  $('title').textContent=locked?'Organization check':c?'Edit check':'New check'
+  $('title').textContent=inherited(c)?'Organization check':role==='viewer'?'View check':c?'Edit check':'New check'
+  $('compile').hidden=role==='viewer'
   $('editor').reset()
   $('identifier').disabled=!!c
   $('identifier').value=c?.id||''
@@ -197,10 +204,10 @@ function edit(c){
 }
 $('login').onsubmit=async e=>{
   e.preventDefault()
-  token=$('token').value
+  csrf='';role='admin';token=$('token').value
   try{await refresh();$('token').value=''}catch(err){$('login').querySelector('.error').textContent=err.message}
 }
-$('logout').onclick=()=>location.reload()
+$('logout').onclick=async()=>{if(csrf)await fetch('/auth/logout',{method:'POST',headers:{'X-CSRF-Token':csrf}});location.reload()}
 document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{tab=btn.id;$('message').textContent='';render()})
 $('repo').onchange=async()=>{
   selected=$('repo').value
@@ -274,6 +281,7 @@ function download(filename,data){
 }
 function action(text,fn){
   const btn=node('button',text)
+  if((role==='viewer' && ['Apply policy','Open policy PR','Simulate draft','Sync now'].includes(text)) || (role!=='admin' && ['Download compliance report','Sync now'].includes(text))) btn.hidden=true
   btn.onclick=async()=>{
     btn.disabled=true
     $('message').textContent=''
@@ -421,4 +429,60 @@ for(const [title,id,kind,rule] of templates){
     $('rule').value=rule
     $('enabled').checked=kind!=='ai'
   }))
+}
+
+fetch("/auth/session").then(r=>{
+  $('organization-login').hidden=r.status!==401
+  return r.ok?r.json():null
+}).then(s=>{if(s){csrf=s.csrf;role=s.role;token=undefined;return refresh()}}).catch(()=>{})
+
+function reviewSuggested(c){
+  if(!c||typeof c.id!=='string'||typeof c.name!=='string'||typeof c.rule!=='string'||!labels[c.kind])throw Error('Invalid check in response')
+  if((state.checks||[]).some(existing=>existing.id===c.id))throw Error('A check with this ID already exists. Choose a new ID.')
+  edit()
+  $('identifier').value=c.id
+  $('name').value=c.name
+  $('kind').value=c.kind
+  $('kind').onchange()
+  $('rule').value=c.rule
+  $('enabled').checked=false
+}
+$('suggest').onclick=async()=>{
+  const button=$('suggest')
+  button.disabled=true
+  try{const c=await request('suggest',{goal:$('suggest-goal').value.trim()});reviewSuggested(c);$('suggest-status').textContent='Review the disabled suggestion before saving.'}
+  catch(e){$('suggest-status').textContent=e.message}
+  finally{button.disabled=false}
+}
+async function loadPackCatalog(){
+  const target=$('pack-catalog')
+  try{
+    const response=await fetch('/docs/index.json')
+    if(!response.ok)throw Error('Catalog unavailable')
+    const catalog=await response.json()
+    if(catalog.apiVersion!=='v1'||!Array.isArray(catalog.packs))throw Error('Invalid catalog')
+    for(const entry of catalog.packs){
+      if(!/^packs\/[a-z0-9-]+\/[0-9.]+\/pack\.json$/.test(entry.url))continue
+      target.append(action(entry.name+' · '+entry.version,async()=>{
+        const res=await fetch('/docs/'+entry.url)
+        if(!res.ok)throw Error('Pack unavailable')
+        renderPack(await res.json())
+      }))
+    }
+  }catch(err){target.textContent='Policy catalog unavailable.'}
+}
+function renderPack(pack){
+  const target=$('pack-items');target.replaceChildren()
+  if(pack.apiVersion!=='v1'||!Array.isArray(pack.checks)||pack.checks.length>100)throw Error('Expected a v1 policy pack containing checks')
+  target.append(node('p',(pack.name||'Policy pack')+' · '+(pack.version||'v1')))
+  for(const c of pack.checks){const button=action('Review '+c.name,()=>reviewSuggested(c));target.append(button)}
+}
+loadPackCatalog()
+$('pack-file').onchange=async e=>{
+  const target=$('pack-items');target.replaceChildren()
+  try{
+    const file=e.target.files[0];if(!file)return
+    if(file.size>1048576)throw Error('Pack is too large')
+    renderPack(JSON.parse(await file.text()))
+  }catch(err){target.append(node('p',err.message,'error'))}
 }

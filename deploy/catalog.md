@@ -1,0 +1,13 @@
+# Policy packs and plugin catalog
+
+Open the runner’s `/docs/` page to browse packs. The dashboard can open individual checks as disabled drafts. The [static catalog](../docs/site/index.html) contains versioned policy pack JSON. Serve only the `docs/site` directory, for example `python3 -m http.server 8000 --directory docs/site --bind 127.0.0.1`, then open `http://127.0.0.1:8000/`. Publish only that directory to any static host. Do not serve the repository root because it may contain private files and Git metadata. The catalog has no server-side code or third-party requests.
+
+Each `pack.json` is versioned independently and contains v1 checks. All checks ship disabled. Download and inspect the JSON and its source before use. In the dashboard open **Policy & simulation**, download the current policy and copy individual checks into `checks`. Use new IDs that do not conflict with existing or inherited checks, set each new revision to 1, and retain every existing check and the original parent. Adjust expressions and enable only after testing against your repository. Use **Simulate draft** before saving. Local mode applies the change, while GitOps opens a PR for review.
+
+A pack is a starting point. It does not certify security or automatically update installed rules. Review new versions and propose changes using normal check revisions. Never place secrets in policies or prompts.
+
+The [plugin catalog](../docs/site/plugins/catalog-v1.json) lists a versioned first-party reference plugin. Installing a catalog item must never register or enable executable code automatically. Operators should independently assess the provider, data handling, endpoint and authentication, then configure the plugin through the installation file as described in [governance](../GOVERNANCE.md). Plugins can receive code and patches.
+
+## Run the reference plugin
+
+Build with `go build -o large-file ./examples/plugins/large-file`. Generate a separate token of at least 24 characters and set `PLUGIN_TOKEN` for the plugin. Run the binary on loopback behind an HTTPS reverse proxy that authenticates and restricts access to the runner. Set `MAX_FILE_LINES` to customize the default limit of 200 changed lines per file. Configure a plugin entry named `large-file` in the operator-managed installation JSON with its HTTPS URL and `tokenEnv` pointing to an environment variable containing the same token. Restart the runner. Create a plugin check whose rule is `large-file`, simulate it and explicitly enable it. The catalog does not deploy or enable the plugin. The plugin handles request data in memory and does not log patches.

@@ -3,3 +3,5 @@ existingSecret: numantia-env
 storage: 1Gi
 storageClass: ""
 privateKeySecret: ""
+replicas: 1
+postgres: false
