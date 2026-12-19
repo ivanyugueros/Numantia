@@ -22,6 +22,7 @@ type delivery struct {
 	ID     string
 }
 type inbox struct {
+	pg     *pgStore
 	mu     sync.Mutex
 	secret string
 	dir    string
@@ -39,7 +40,10 @@ func (a *App) configureInbox() error {
 	if len(secret) < 24 || secret == a.admin || secret == a.trigger || secret == a.Token || secret == a.syncToken {
 		return errors.New("use a separate GITHUB_WEBHOOK_SECRET of at least 24 characters")
 	}
-	a.inbox = &inbox{secret: secret, dir: a.file + ".events", wake: make(chan struct{}, 1)}
+	a.inbox = &inbox{secret: secret, dir: a.file + ".events", wake: make(chan struct{}, 1), pg: a.pg}
+	if a.pg != nil {
+		return nil
+	}
 	return os.MkdirAll(a.inbox.dir, 0700)
 }
 
@@ -106,6 +110,9 @@ func (f *Fleet) webhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (q *inbox) enqueue(d delivery) error {
+	if q.pg != nil {
+		return q.enqueuePostgres(d)
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	files, err := os.ReadDir(q.dir)
@@ -152,6 +159,10 @@ func (a *App) consume() {
 }
 
 func (a *App) drain() {
+	if a.pg != nil {
+		a.drainPostgres()
+		return
+	}
 	q := a.inbox
 	files, err := os.ReadDir(q.dir)
 	if err == nil {
@@ -204,7 +215,13 @@ func (a *App) runReview(number int, sha string) (Report, error) {
 			return Report{}, errNoPolicy
 		}
 	}
-	rep, err := a.reviewPR(number, sha, a.effective(a.state.History), a.risk(), false)
+	var rep Report
+	var err error
+	if os.Getenv("FORGE_PROVIDER") != "" {
+		rep, err = a.reviewForge(number, sha)
+	} else {
+		rep, err = a.reviewPR(number, sha, a.effective(a.state.History), a.risk(), false)
+	}
 	if err != nil {
 		return rep, err
 	}

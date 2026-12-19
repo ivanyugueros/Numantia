@@ -118,6 +118,20 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 	f := &Fleet{}
 	seen := map[string]bool{}
 	tokens := map[string]bool{admin: true}
+	if mt := os.Getenv("METRICS_TOKEN"); mt != "" {
+		if len(mt) < 24 || mt == admin {
+			return nil, errors.New("use a distinct METRICS_TOKEN of at least 24 characters")
+		}
+		tokens[mt] = true
+	}
+	if forge := os.Getenv("FORGE_PROVIDER"); forge != "" {
+		if (forge != "gitlab" && forge != "bitbucket") || os.Getenv("FORGE_TOKEN") == "" {
+			return nil, errors.New("set FORGE_PROVIDER to gitlab or bitbucket with FORGE_TOKEN")
+		}
+		if os.Getenv("GITHUB_WEBHOOK_SECRET") != "" || os.Getenv("GITHUB_APP_ID") != "" || os.Getenv("GITHUB_TOKEN") != "" || os.Getenv("POLICY_MODE") == "gitops" {
+			return nil, errors.New("use CI and local or central policies for non-GitHub repositories")
+		}
+	}
 	for _, pr := range cfg.Repositories {
 		if !repositoryName.MatchString(pr.Repo) || seen[strings.ToLower(pr.Repo)] {
 			return nil, fmt.Errorf("invalid or duplicate repository %q", pr.Repo)
@@ -138,6 +152,9 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 		tokens[run] = true
 		a := &App{admin: admin, trigger: run, file: env("STATE_FILE", "data/state.json")}
 		a.Repo = pr.Repo
+		if err := a.initPostgres(); err != nil {
+			return nil, err
+		}
 		if path != "" && a.Repo != os.Getenv("REPOSITORY") {
 			a.file = filepath.Join(filepath.Dir(a.file), "repositories", a.Repo, "state.json")
 		}
@@ -169,13 +186,19 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 		a.checkRuns = strings.EqualFold(os.Getenv("GITHUB_CHECKS"), "true") || (a.appAuth != nil && a.appAuth.hook != "")
 		a.Key = os.Getenv("OPENAI_API_KEY")
 		a.Model = os.Getenv("OPENAI_MODEL")
+		if err := a.configureAI(a.Repo); err != nil {
+			return nil, err
+		}
+		if err := a.loadShadow(); err != nil {
+			return nil, err
+		}
 		a.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: noRedirect}
 		a.Plugins = cfg.Plugins
 		a.Branch = pr.Branch
 		if a.Branch == "" {
 			a.Branch = "main"
 		}
-		a.Approve = pr.Approve
+		a.Approve = pr.Approve && os.Getenv("FORGE_PROVIDER") == ""
 
 		a.org = orgs[strings.ToLower(strings.Split(a.Repo, "/")[0])]
 		for _, ex := range pr.Exceptions {
@@ -215,17 +238,22 @@ func configuredFleet(setup *firstRun) (*Fleet, error) {
 	for _, a := range f.apps {
 		a.names = f.names
 		// Persist governance changes only after validating every project.
-		if path != "" || signed != nil || a.state.GovernanceHash != "" {
-			data, _ := json.Marshal(map[string]any{"branch": a.Branch, "autoApprove": a.Approve, "inherited": a.org, "exceptions": a.exceptions})
-			hash := digest(data)
-			if hash != a.state.GovernanceHash {
-				next := a.state
-				next.GovernanceHash = hash
-				next.log("operator", "installation", string(data))
-				if err := a.save(next); err != nil {
-					return nil, err
+		if err := a.withPostgresLock(func() error {
+			if path != "" || signed != nil || a.state.GovernanceHash != "" {
+				data, _ := json.Marshal(map[string]any{"branch": a.Branch, "autoApprove": a.Approve, "inherited": a.org, "exceptions": a.exceptions})
+				hash := digest(data)
+				if hash != a.state.GovernanceHash {
+					next := a.state
+					next.GovernanceHash = hash
+					next.log("operator", "installation", string(data))
+					if err := a.save(next); err != nil {
+						return err
+					}
 				}
 			}
+			return nil
+		}); err != nil {
+			return nil, err
 		}
 	}
 	return f, nil
@@ -245,6 +273,17 @@ func (f *Fleet) handler() http.Handler {
 		}
 		if r.Method == "GET" && r.URL.Path == "/api/v1/compliance" && authorized(r, f.apps[0].admin) {
 			w.Header().Set("Cache-Control", "no-store")
+			for _, app := range f.apps {
+				if app.pg != nil {
+					app.busy.Lock()
+					err := app.withPostgresLock(func() error { return nil })
+					app.busy.Unlock()
+					if err != nil {
+						http.Error(w, "Storage unavailable", 503)
+						return
+					}
+				}
+			}
 			f.compliance(w)
 			return
 		}

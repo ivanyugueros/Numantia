@@ -13,7 +13,7 @@
 <img src="/mark.svg" alt="" width="56" height="56"><small>ADMIN CONSOLE</small><h1>Review guardrails</h1>
 <p>Sign in to manage repository checks and view pull request reviews.</p>
 <label>Admin token<input id="token" type="password" required autocomplete="current-password"></label>
-<button class="primary">Sign in</button><p class="error" role="alert"></p>
+<button class="primary">Sign in</button><p hidden id="organization-login"><a href="/auth/login">Sign in with your organization</a></p><p class="error" role="alert"></p>
 </form>
 <section hidden id="wizard" class="panel">
 <form id="onboard">
@@ -43,12 +43,12 @@
 <hr><button class="primary" id="finish">Open dashboard</button>
 </div></section>
 <section hidden id="workspace">
-<nav><select id="mobile-nav" aria-label="Section"></select><button class="active" id="checks">Checks</button><button id="runs">Run history</button><button id="policy">Policy & simulation</button><button id="analytics">Reliability</button><button id="audit">Governance</button><a href="/schemas/check-v1.json" target="_blank">JSON Schema</a></nav>
+<nav><select id="mobile-nav" aria-label="Section"></select><button class="active" id="checks">Checks</button><button id="runs">Run history</button><button id="policy">Policy & simulation</button><button id="analytics">Reliability</button><button id="audit">Governance</button><a href="/schemas/check-v1.json" target="_blank">JSON Schema</a><a href="/docs/" target="_blank" rel="noopener noreferrer">Documentation</a></nav>
 <div class="row"><div><h1 id="heading"></h1><p id="subtitle"></p></div><button class="primary" id="new">New check</button></div>
 <section id="tools" hidden class="panel"></section>
 <div class="grid" id="grid"><section><div id="filters"><input type="search" placeholder="Search checks" aria-label="Search checks" id="search"><select id="type" aria-label="Filter by type"><option value="">All types</option><option value="ai">AI</option><option value="other">Deterministic</option><option value="plugin">Plugins</option></select></div><div class="panel" id="list"></div></section>
 <aside><div class="panel"><small id="approval-title">APPROVAL POLICY</small><h2 id="approval"></h2><p>Automatic approval requires all enabled checks to pass on a small edit to existing Markdown documentation.</p><hr><div id="status"></div></div><button id="refresh">Refresh data</button>
-<div class="panel" id="templates"><small>POLICY TEMPLATES</small><p>Choose a starting rule and customize it before saving.</p></div></aside></div>
+<section class="panel" id="suggestions"><small>AI POLICY SUGGESTION</small><p>Describe the rule you need. Review the disabled suggestion before saving.</p><label>Goal<textarea id="suggest-goal" maxlength="1000" rows="3"></textarea></label><button type="button" id="suggest">Suggest a check</button><p id="suggest-status" role="status"></p></section><section class="panel" id="packs"><small>POLICY PACKS</small><p>Open a versioned JSON pack and review each check before saving it disabled.</p><div id="pack-catalog"></div><label>Pack file<input type="file" id="pack-file" accept="application/json,.json"></label><div id="pack-items"></div></section><div class="panel" id="templates"><small>POLICY TEMPLATES</small><p>Choose a starting rule and customize it before saving.</p></div></aside></div>
 <p class="error" id="message" role="alert"></p>
 </section>
 </main>
